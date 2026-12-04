@@ -1,0 +1,117 @@
+#intall Elasticsearch on RHEL10 Server
+
+#1. install required tools
+
+#install curl
+dnf install -y curl
+
+#2. import the public GPG signing key Elasticsearch uses to sign its packages
+
+#Rhel uses the public key to verify that packages are signed by a trusted publisher and have not been tampered with 
+rpm --import https://artifacts.elastic.co/GPG-KEY-elasticsearch
+
+#3. create the Elasticsearch repo
+
+#/etc/yum.repos.d/ = directory where DNF/YUM repository configurations are stored
+#/elasticsearch.repo = configuration file for the Elasticsearch repo
+#.repo = RHEL10 repo file
+vi /etc/yum.repos.d/elasticsearch.repo
+
+#============================================================
+INI
+#unique repo ID used by DNF
+[elasticsearch]
+
+#repo name
+name=Elasticsearch repository for 9.x packages
+
+#Elastic repo's URL (packages and metadata)
+baseurl=https://artifacts.elastic.co/packages/9.x/yum
+
+#enable GPG signature verification
+gpgcheck=1
+
+#public signing key's location 
+gpgkey=https://artifacts.elastic.co/GPG-KEY-elasticsearch
+
+#repo disabled by default 
+enabled=0
+
+#RPM Metadata format
+#tells DNF how to read the repo's metadata file to discover available packages
+#could be omitted, since DNF already uses it as its standard repo metadata format
+type=rpm-md
+#=============================================================
+
+#status verification
+dnf repolist --all
+
+#installation
+#if enabled=0, set --enablerepo=elasticsearch = temporary enable the repo
+dnf install --enablerepo=elasticsearch elasticsearch
+
+#check the installed version
+rpm -q elasticsearch
+
+#connexion test
+#check the service
+#-k = skip the TLS verification
+curl -k -u elastic https://localhost:9200
+
+#curl checks if the CA cert is signed by a trusted CA
+curl --cacert /customizedpath/to/http_ca.crt https://localhost:9200
+
+#**********************************
+#if enabled=1:: repo always enabled
+
+#recommended= refresh repo metadata
+#remove cached repo metadata
+dnf clean all
+
+#download repo metadata
+dnf makecache
+
+dnf list elasticsearch
+
+#install elasticsearch 
+dnf install elasticearch
+
+-------------------------------------------------
+#Install Elasticsearch on Ubuntu Server
+
+#download and dearmor the elastic GPG key (convert it from ASCII format into binary format)
+#wget = download
+#-qO = q: --quiet mode / -O: --output-document
+#- = the standard output "stdout", in this case the memory 
+wget -qO - https://artifacts.elastic.co/GPG-KEY-elasticsearch | sudo gpg --dearmor -o /usr/share/keyrings/elasticsearch-keyring.gpg
+
+#add apt-transport-https
+apt-get install apt-transport-https
+
+#add the 9.x repo
+#deb = tells apt that this repo hosts compiled, ready-to-install .deb fies as opposed to deb-src, which hosts ra source code
+#signed-by  security rule that binds this specific repo to one specific cryptography key
+#/usr/share/keyrings/ = the standard directory for storing third-party repository keys
+#stable = the distribution/suite name elastic uses to publish the production-ready releases
+#main = the component name, indicating the primary collection of packages in that repo
+#/etc/apt/sources.list.d/elastic-9.x.list = the standard folder for third-party repo config file (debian/ubuntu core folder for repos = /etc/apt/sources.list)
+#.list = ubuntu repo config file
+echo "deb [signed-by=/usr/share/keyrings/elasticsearch-keyring.gpg] https://artifacts.elastic.co/packages/9.x/apt stable main" | sudo tee /etc/apt/sources.list.d/elastic-9.x.list
+
+#update package list and install Elastic package
+sudo apt-get update && sudo apt-get install elasticsearch
+
+#version check
+dpkg -l
+
+#run after
+systemctl daemon-reload
+systemctl enable elasticsearch
+systemctl start elasticsearch
+systemctl status elasticsearch
+
+#-u = filter logs by a specific systemd unit (service==elasticsearch)
+journalctl -u elasticsearch -f
+
+https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-with-rpm
+https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-with-debian-package
