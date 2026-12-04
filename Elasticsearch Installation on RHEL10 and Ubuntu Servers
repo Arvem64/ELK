@@ -7,7 +7,7 @@ dnf install -y curl
 
 #2. import the public GPG signing key Elasticsearch uses to sign its packages
 
-#Rhel uses the public key to verify that packages are signed by a trusted publisher and have not been tampered with 
+#RHEL uses the public key to verify that packages are signed by a trusted publisher and have not been tampered with 
 rpm --import https://artifacts.elastic.co/GPG-KEY-elasticsearch
 
 #3. create the Elasticsearch repo
@@ -89,8 +89,8 @@ wget -qO - https://artifacts.elastic.co/GPG-KEY-elasticsearch | sudo gpg --dearm
 apt-get install apt-transport-https
 
 #add the 9.x repo
-#deb = tells apt that this repo hosts compiled, ready-to-install .deb fies as opposed to deb-src, which hosts ra source code
-#signed-by  security rule that binds this specific repo to one specific cryptography key
+#deb = tells apt that this repo hosts compiled, ready-to-install .deb files as opposed to deb-src, which hosts raw source code
+#signed-by = security rule that binds this specific repo to one specific cryptography key
 #/usr/share/keyrings/ = the standard directory for storing third-party repository keys
 #stable = the distribution/suite name elastic uses to publish the production-ready releases
 #main = the component name, indicating the primary collection of packages in that repo
@@ -98,13 +98,13 @@ apt-get install apt-transport-https
 #.list = ubuntu repo config file
 echo "deb [signed-by=/usr/share/keyrings/elasticsearch-keyring.gpg] https://artifacts.elastic.co/packages/9.x/apt stable main" | sudo tee /etc/apt/sources.list.d/elastic-9.x.list
 
-#update package list and install Elastic package
+#update packages list and install Elastic package
 sudo apt-get update && sudo apt-get install elasticsearch
 
 #version check
 dpkg -l
 
-#run after
+#run
 systemctl daemon-reload
 systemctl enable elasticsearch
 systemctl start elasticsearch
