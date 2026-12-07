@@ -1,0 +1,82 @@
+Border Gateway Protocol (BGP)
+
+BGP: dynamic routing protocol used to exchange routing information between Autonomous System (AS)
+
+AS 65001              AS 65002              AS 65003
+   R1          <=>       R2          <=>       R3
+lo0=192.168.1.0/24    lo0=192.168.2.0/24    lo0=192.168.3.0/24
+G0/0=10.0.12.1/30     G0/0=10.0.12.2/30     G0/0=10.0.23.2/30
+                      G0/1=10.0.23.1/30
+
+!---------------------------------
+!AS 65001
+
+R1(config)# interface g0/0
+R1(config-if)# ip address 10.0.12.1 255.255.255.252
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+R1(config)# interface lo0
+R1(config-if)# ip address 192.168.1.1 255.255.255.0
+R1(config-if)# exit
+
+!--------------------------------
+!AS 65002
+
+R2(config)# interface g0/0
+R2(config-if)# ip address 10.0.12.2 255.255.255.252
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+R2(config)# interface g0/1
+R2(config-if)# ip address 10.0.23.1 255.255.255.252
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+R2(config)# interface lo0
+R2(config-if)# ip address 192.168.2.1 255.255.255.0
+R2(config-if)# exit
+
+!---------------------------------
+!AS 65003
+
+R3(config)# interface g0/0
+R3(config-if)# ip address 10.0.23.2 255.255.255.252
+R3(config-if)# no shutdown
+R3(config-if)# exit
+
+R3(config)# interface lo0
+R3(config-if)# ip address 192.168.3.1 255.255.255.0
+R3(config-if)# exit
+
+!---------------------------------------------------
+!BGP Configuration
+
+R1(config)# router bgp 65001
+R1(config-router)# bgp router-id 1.1.1.1
+R1(config-router)# neighbor 10.0.12.2 remote-as 65002
+R1(config-router)# network 192.168.1.0 mask 255.255.255.0
+R1(config-router)# exit
+
+!------------------------------------
+R2(config)# router bgp 65002
+R2(config-router)# bgp router-id 2.2.2.2
+R2(config-router)# neighbor 10.0.12.1 remote-as 65001
+R2(config-router)# neighbor 10.0.23.2 remote-as 65003
+R2(config-router)# network 192.168.2.0 mask 255.255.255.0
+R2(config-router)# exit
+
+!-------------------------------------
+R3(config)# router bgp 65003
+R3(config-router)# bgp router-id 3.3.3.3
+R3(config-router)# neighbor 10.0.23.1 remote-as 65003
+R3(config-router)# network 192.168.3.0 mask 255.255.255.0
+R3(config-router)# exit
+
+!--------------------------------------
+!verification
+
+R1# show ip bgp summary 
+R1# show ip bgp
+R1# show ip route bgp 
+R1# show ip bgp neighbors

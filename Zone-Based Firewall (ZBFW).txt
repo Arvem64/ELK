@@ -1,0 +1,105 @@
+!Zone-Based Firewall (ZBFW)
+
+!a standalone basic configuration
+!pc1 connected to router via g0/0 inside = trusted network
+!server1 connected to router via g0/1 = DMZ
+!g0/2 -> internet outside = untrusted network
+
+!create INSIDE zone
+!zone = a logical group representing a security area of the network (group of interfaces with similar security levels)
+!INSIDE = zone's name
+Router1(config)# zone security INSIDE	
+Router1(config-sec-zone)# exit
+
+!create OUTSIDE zone
+Router1(config)# zone security OUTSIDE
+Router1(config-sec-zone)# exit
+
+!create DMZ zone
+Router1(config)# zone security DMZ
+Router1(config-sec-zone)# exit
+
+!class maps = traffic classification
+!class-map = identify traffic based on protocols, ports and addresses 
+!type inspect = identify the class-map as one used by the inspection firewall
+!match-any = traffic needs to match at least one listed firewall
+!INSPECT-CLASS = class-map's name
+Router1(config)# class-map type inspect match-any INSPECT-CLASS
+
+!match = check whether traffic meets a condition == protocol, in this case 
+!"match-any" set == if traffic matches "TCP" OR "UDP" OR "ICMP" 
+Router1(config-cmap)# match protocol tcp
+Router1(config-cmap)# match protocol udp
+Router1(config-cmap)# match protocol icmp
+Router1(config-cmap)# exit
+
+!policy maps = action definition
+!policy-map = define actions for classified traffic: inspect (stateful), drop, pass == it defines what the router does with matching traffic
+!type inspect = specify an inspection policy-map
+!INSPECT-POLICY = policy's name
+Router1(config)# policy-map type inspect INSPECT-POLICY
+
+!class = select the traffic class INSPECT-CLASS, created earlier, to configure an action for
+!type inspect = specify an inspection class
+Router1(config-pmap)# class type inspect INSPECT-CLASS
+
+!inspect = examine traffic and tracks its connection state
+!stateful = FW remembers connections, if valid traffic ==> automatically allowed  
+Router1(config-pmap-c)# inspect
+Router1(config-pmap-c)# exit
+
+!class = select a class
+!class-default = select the built-in class that catches traffic not matched by the explicitly configured classes
+Router1(config-pmap)# class class-default
+
+!drop = discard traffic
+Router1(config-pmap-c)# drop
+Router1(config-pmap-c)# exit
+Router1(config-pmap)# exit
+
+!zone-pair = define the connection between two security zones
+!source = traffic source
+!destination = traffic destination
+!service-policy = attach a policy to the zone-pair
+!type inspect = specify the inspection policy type
+Router1(config)# zone-pair security IN-OUT source INSIDE destination OUTSIDE
+Router1(config-sec-zone-pair)# service-policy type inspect INSPECT-POLICY
+Router1(config-sec-zone-pair)# exit
+
+!set g0/0 as the INSIDE's zone member
+!zone-member = assign the interface to a zone
+!security INSIDE = make the interface a member of the INSIDE security zone
+Router1(config)# interface GigabitEthernet 0/0
+Router1(config-if)# zone-member security INSIDE
+Router1(config-if)# exit
+
+!set g0/1 as the DMZ's zone member
+Router1(config)# interface Gigabitethernet 0/1
+Router1(config-if)# zone-member security DMZ
+Router1(config-if)# exit
+
+!set g0/2 as the OUTSIDE's zone member
+Router1(config)# interface Gigabitethernet 0/2
+Router1(config-if)# zone-member security OUTSIDE
+Router1(config-if)# exit
+
+!------------------------------------------------------
+!verification
+
+!policy-map type inspect = select inspection-policy information
+!zone-pair sessions = display stateful sessions associated with zone-pair inspection
+Router1# show policy-map type inspect zone-pair sessions
+
+!display configured security zones and their associated policies
+Router1# show zone security
+
+!display configured security zone-pairs and their associated policies
+Router1# show zone-pair security
+
+!-----------------------------------------------------------
+!-----------------------------------------------------------
+!Summary 
+!!!pc1 sends tcp or udp or icmp traffic toward the internet => inspected by the configured policy 
+!!!if valid reply returns for the inspected connection => stateful inspection permits the return traffic
+!!!traffic matches none of the configured protocol classes => dropped by class-default drop 
+!!!an internet host initiates a new connection toward INSIDE => not automatically permitted by the INSIDE -> OUTSIDE policy

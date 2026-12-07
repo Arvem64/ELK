@@ -1,0 +1,92 @@
+Enhanced Interior Gateway Routing Protocol (EIGRP)
+
+!Connecting Company Branch Using EIGRP
+
+!3 sites:
+!Headquarter HQ: R1 
+!g0/0 = 192.168.10.1/24
+!g0/1 = 10.0.12.1/30
+!g0/2 = 10.0.13.1/30
+
+!Branch1: R2
+!g0/0 = 192.168.20.1/24
+!g0/1 = 10.0.12.2/30
+
+!Branch2: R3
+!g0/0 = 192.168.30.1/24
+!g0/1 = 10.0.13.2/30
+
+!-------------------------
+R1(config)# interface g0/0
+R1(config-if)# ip address 192.168.10.1 255.255.255.0
+R1(config-if)# no shutdown
+R1(config-if)# exit
+R1(config)# interface g0/1
+R1(config-if)# ip address 10.0.12.1 255.255.255.252
+R1(config-if)# no shutdown
+R1(config-if)# exit
+R1(config)# interface g0/2
+R1(config-if)# ip address 10.0.13.1 255.255.255.252
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+!-------------------------
+R2(config)# interface g0/0
+R2(config-if)# ip address 192.168.20.1 255.255.255.0
+R2(config-if)# no shutdown
+R2(config-if)# exit
+R2(config)# interface g0/1
+R2(config-if)# ip address 10.0.20.2 255.255.255.252
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+!-------------------------
+R3(config)# interface g0/0
+R3(config-if)# ip address 192.168.30.1 255.255.255.0
+R3(config-if)# no shutdown
+R3(config-if)# exit
+R3(config)# interface g0/1
+R3(config-if)# ip address 10.0.13.2 255.255.255.252
+R3(config-if)# no shutdown
+R3(config-if)# exit
+
+!-------------------------
+!EIGRP Configuration
+
+R1(config)# router eigrp 100
+R1(config-if)# eigrp router-id 1.1.1.1
+R1(config-if)# network 192.168.10.0 0.0.0.255
+R1(config-if)# network 10.0.12.0 0.0.0.3 
+R1(config-if)# network 10.0.13.0 0.0.0.3
+R1(config-if)# no auto-summary
+R1(config-if)# passive-interface g0/0
+R1(config-if)# exit
+
+!--------------------------
+R2(config)# router eigrp 100
+R2(config-if)# eigrp router-id 2.2.2.2
+R2(config-if)# network 192.168.20.0 0.0.0.255
+R2(config-if)# network 10.0.12.0 0.0.0.3 
+R2(config-if)# no auto-summary 
+R2(config-if)# passive-interface g0/0
+R2(config-if)# exit
+
+!--------------------------
+R3(config)# router eigrp 100
+R3(config-if)# eirgp router-id 3.3.3.3 
+R3(config-if)# network 192.168.30.0 0.0.0.3
+R3(config-if)# network 10.0.13.0 0.0.0.3
+R3(config-if)# no auto-summary
+R3(config-if)# passive-interface g0/0
+R3(config-if)# exit
+
+!--------------------------
+!verification
+
+R1# show ip eirgp neighbors
+R1# show ip eirgp topology
+R1# show ip route
+
+
+
+ 
