@@ -1,6 +1,6 @@
-Enhanced Interior Gateway Routing Protocol (EIGRP)
+Enhanced Interior Gateway Routing Protocol (EIGRP): is classified as an advanced distance-vector routing protocol (Algorithm DUAL)
 
-!Connecting Company Branch Using EIGRP
+!Connecting Company Branches Using EIGRP
 
 !3 sites:
 !Headquarter HQ: R1 
@@ -54,37 +54,38 @@ R3(config-if)# exit
 !EIGRP Configuration
 
 R1(config)# router eigrp 100
-R1(config-if)# eigrp router-id 1.1.1.1
-R1(config-if)# network 192.168.10.0 0.0.0.255
-R1(config-if)# network 10.0.12.0 0.0.0.3 
-R1(config-if)# network 10.0.13.0 0.0.0.3
-R1(config-if)# no auto-summary
-R1(config-if)# passive-interface g0/0
-R1(config-if)# exit
+R1(config-router)# eigrp router-id 1.1.1.1
+R1(config-router)# network 192.168.10.0 0.0.0.255
+R1(config-router)# network 10.0.12.0 0.0.0.3 
+R1(config-router)# network 10.0.13.0 0.0.0.3
+R1(config-router)# no auto-summary
+R1(config-router)# passive-interface g0/0
+R1(config-router)# exit
 
 !--------------------------
 R2(config)# router eigrp 100
-R2(config-if)# eigrp router-id 2.2.2.2
-R2(config-if)# network 192.168.20.0 0.0.0.255
-R2(config-if)# network 10.0.12.0 0.0.0.3 
-R2(config-if)# no auto-summary 
-R2(config-if)# passive-interface g0/0
-R2(config-if)# exit
+R2(config-router)# eigrp router-id 2.2.2.2
+R2(config-router)# network 192.168.20.0 0.0.0.255
+R2(config-router)# network 10.0.12.0 0.0.0.3 
+R2(config-router)# no auto-summary 
+R2(config-router)# passive-interface g0/0
+R2(config-router)# exit
 
 !--------------------------
 R3(config)# router eigrp 100
-R3(config-if)# eirgp router-id 3.3.3.3 
-R3(config-if)# network 192.168.30.0 0.0.0.3
-R3(config-if)# network 10.0.13.0 0.0.0.3
-R3(config-if)# no auto-summary
-R3(config-if)# passive-interface g0/0
-R3(config-if)# exit
+R3(config-router)# eirgp router-id 3.3.3.3 
+R3(config-router)# network 192.168.30.0 0.0.0.3
+R3(config-router)# network 10.0.13.0 0.0.0.3
+R3(config-router)# no auto-summary
+R3(config-router)# passive-interface g0/0
+R3(config-router)# exit
 
 !--------------------------
 !verification
 
 R1# show ip eirgp neighbors
 R1# show ip eirgp topology
+R1# show ip route eigrp
 R1# show ip route
 
 
