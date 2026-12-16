@@ -1,0 +1,66 @@
+configuring a primary internal DNS server
+
+!in case of DNS server located at 10.0.10.42
+
+!enable the router to resolve hostnames using DNS
+Router1(config)# ip domain lookup
+
+!specify the DNS server's IP@
+Router1(config)# ip name-server 10.0.10.42
+
+!set the router's domain name for generating the SSH keys (if not set before)
+!Router1(config)# ip domain name internal.company.com
+
+!resolve the DNS server's FQND
+Router1(config)# ip host dns42-srv.internal.company.com 10.0.10.42
+Router1(config)# exit
+
+Router1# copy running-config startup-config
+
+Router1# show hosts
+Router1# show running-config | include ip dns server|ip host
+Router1# ping dns42-srv.internal.company.com
+
+!-------------------------------------------
+!configuring a secondary/fallback DNS server
+
+!in case of DNS server located at 10.0.10.43
+
+Router1(config)# ip domain lookup
+Router1(config)# ip name-server 10.0.10.43
+Router1(config)# ip host dns43-srv.internal.company.com 10.0.10.43
+Router1(config)# exit
+
+Router1# copy running-config startup-config
+
+Router1# show hosts
+Router1# show running-config | include ip dns server|ip host
+Router1# ping dns43-srv.internal.company.com
+
+!-----------------------------------------------------------
+!configuring public DNS servers for external links
+
+Router1(config)# ip domain lookup
+Router1(config)# ip name-server 8.8.8.8 1.1.1.1
+Router1(config)# end
+Router1# write memory
+
+Router1# ping google.com
+Router1# ping cloudflare.com
+
+!-------------------------------------------------------
+!ntp server configuration
+
+!configure cisco router as an ntp client
+Router1(config)# ntp server 10.0.10.44
+
+!adding a second ntp server on a selected Vlan
+Router1(config)# ntp server 10.0.16.41
+
+!ntp server = get time from another device
+!reference clock = atomic clock (stratum 0) -> stratum 1 -> stratum 2 -> cisco router (stratum 3)
+!stratum = how many levels away an NTP time source is from a reference clock
+
+Router1# show ntp status
+Router1# show ntp associations
+
