@@ -1,7 +1,7 @@
 !add passwords to switches and router1
 
 !secret = store password's hash
-Router(config)# enable algorithm-type scrypt secret TypePassword123!
+Router(config)# enable secret TypePassword123! algorithm-type scrypt
 
 Router(config)# hostname Router1
 
@@ -9,7 +9,7 @@ Router(config)# hostname Router1
 !privilege 15 = highest privilege level
 
 !keeping this user as a fallback authentication method
-Router1(config)# username netadmin algorithm-type scrypt privilege 15 secret NetAdminPassword456!
+Router1(config)# username netadmin secret NetAdminPassword456! algorithm-type scrypt privilege 15
 
 !console line -- physical access = used for initial setup and recovery
 !connect directly to the router or switch using a console cable
@@ -30,7 +30,8 @@ Router1(config-std-nacl)# permit 10.0.10.26
 Router1(config-std-nacl)# permit 10.0.10.27
 Router1(config-std-nacl)# permit 10.0.10.28
 Router1(config-std-nacl)# permit 10.0.10.29
-Router1(config-std-nacl)# deny any log
+!Router1(config-std-nacl)# deny any log
+Router1(config-std-nacl)# deny any
 Router1(config-std-nacl)# exit
 
 !0 = 1st virtual terminal line
@@ -40,7 +41,8 @@ Router1(config)# line vty 0 5
 
 !apply the ACL to restrict which source IPs can access the VTY lines
 !access-class = IP-based ACLs on vty line
-!vrf-also = check the connection coming from the main (global) and MGMT-INT VRF routing tables, otherwise, the router will only check the global table and silently drop SSH attempts initiating from the MGMT-INT VRF
+!vrf-also = check the connection coming from the main (global) and MGMT-INT VRF routing tables, otherwise, \
+the router will only check the global table and silently drop SSH attempts initiating from the MGMT-INT VRF
 Router1(config-line)# access-class VTY-SSH-MGMT in vrf-also
 
 !authenticate using the locally configured username and password (local BD)
@@ -68,7 +70,6 @@ Router1(config-line)# exit
 !to disable it
 
 Router1(config)# line aux 0
-Router1(config-line)# transport input none
 
 !prevent starting CLI sessions on that port
 Router1(config-line)# no exec
@@ -80,7 +81,10 @@ Router1(config-line)# exit
 Router1(config)# ip domain-name internal.company.com
 
 !generate the RSA key pair used by SSH
-Router1(config)# crypto key generate rsa modulus 2048
+!depending on the IOS, if not working = Router1(config)# crypto key generate rsa modulus 2048
+!try: crypto key generate rsa 
+!after, you'll be prompting for adding the modulus: 2048
+Router1(config)# crypto key generate rsa
 
 !enable SSH v2
 Router1(config)# ip ssh version 2
@@ -100,7 +104,7 @@ Router1(config)# ssh server port [CUSTOM_SSH_PORT_NBR]
 
 Router1# show ip ssh
 Router1# show ssh
-
+Router1# show logging
 !------------------------------
 !configuring DHCP
 

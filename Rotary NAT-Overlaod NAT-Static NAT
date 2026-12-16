@@ -34,9 +34,10 @@ Router(config-if)# exit
 
 !Define a pool of the internal servers' IPs  
 !Pool_@_Nbr = (END@ - Start@)+1 = (.13 - .11)+1 = 3 addresses
-!Server Range = 10.0.0.11/10.0.0.12/10.0.0.13
+!Servers' Range = 10.0.0.11/10.0.0.12/10.0.0.13
 !prefix-length 24 == subnet mask
-!type rotary = activate the load distribution method (the clients send TCP traffic to the public IP@ xxx.230.74.172 and the router distribute those incoming connections across the servers in the pool - acting as a TCP Load Balancer - using the round-robin algorithm (cycling through that pool list))
+!type rotary = activate the load distribution method (the clients send TCP traffic to the public IP@ xxx.230.74.172 and the router distribute \
+those incoming connections across the servers in the pool - acting as a TCP Load Balancer - using the round-robin algorithm (cycling through that pool list))
 
 Router(config)# ip nat pool POOL_SERVERS 10.0.0.11 10.0.0.13 prefix-length 24 type rotary
 
@@ -72,7 +73,8 @@ Range       | ACL Type    | What it can match against   | Common Use Case
 *******************************************************************************************
 !Preventing the server from sending packets to a broken server: IP SLA (pinging servers and checking the TCP Port) + Object track rule
 
-!Rotary NAT does not automatically check if a server is down. If it crashes, the router will still try to send every second connection to it. To address this, we should add an IP SLA tracking rule to make the load balancer skip a server if it goes down.
+!Rotary NAT does not automatically check if a server is down. If it crashes, the router will still try to send every second connection to it. To address this, we should add an \
+IP SLA tracking rule to make the load balancer skip a server if it goes down.
 
 ***********************************
 1. Configuring the IP SLA Monitors
@@ -83,7 +85,8 @@ Range       | ACL Type    | What it can match against   | Common Use Case
 Router(config)# ip sla 11
 
 !tcp-connect= checks if a specific service/port is alive
-!TCP 3-way handshake = 1- router sends a SYN to the server/ 2- server responses with a SYN-ACK if it's up/ 3- router answers with an ACK(completing the handshake) and closes connection with RST or FIN packet. If the 3 steps are successfully done => Mark server as "Up", otherwise "Down"
+!TCP 3-way handshake = 1- router sends a SYN to the server/ 2- server responses with a SYN-ACK if it's up/ 3- router answers with an ACK(completing the handshake) and closes \
+connection with RST or FIN packet. If the 3 steps are successfully done => Mark server as "Up", otherwise "Down"
 !check TCP/5044 if alive on 10.0.0.11
 Router(config-sla)# tcp-connect 10.0.0.11 5044
 
@@ -124,9 +127,11 @@ Router(config)# track 13 ip sla 13 state
 *****************************************
 3. Configuring the tracked static routes
 
-!add a static route into the router's routing table to the destination e.g. 10.0.0.11 and deliver traffic to it through the exit interface G0/1 as long as "conditional trigger == Track 11" is UP, if it goes down, remove that route from the routing table
+!add a static route into the router's routing table to the destination e.g. 10.0.0.11 and deliver traffic to it through the exit interface G0/1 as long as \
+"conditional trigger == Track 11" is UP, if it goes down, remove that route from the routing table
 
-!255.255.255.255 = host mask, prefix /32:: explicitly specifying one exact IP address and not the entire subnet because of, if one server crashes, the router would pull the route for the entire LAN
+!255.255.255.255 = host mask, prefix /32:: explicitly specifying one exact IP address and not the entire subnet because of, if one server crashes, the router would pull the route \
+for the entire LAN
 !GigabitEthernet0/1 = interface facing the servers in the Inside Local
 
 Router(config)# ip route 10.0.0.11 255.255.255.255 GigabitEthernet0/1 track 11
@@ -149,7 +154,8 @@ Router(config)# access-list 1 permit 10.0.0.0 0.0.0.255
 Router(config)# ip nat inside source list 1 interface GigabitEthernet0/0 overload
 
 
-!Important: Don't change the interface commands. Keep the Rotary NAT configuration: G0/0(WAN) ip nat inside// G0/1(LAN) ip nat outside. The router will automatically reverse its translation logic and properly overload the trafic to the public IP.
+!Important: Don't change the interface commands. Keep the Rotary NAT configuration: G0/0(WAN) ip nat inside// G0/1(LAN) ip nat outside. The router will automatically \
+reverse its translation logic and properly overload the trafic to the public IP.
 
 ==========================================================
 ==========================================================
@@ -161,7 +167,7 @@ Router# copy running-config startup-config
 Router# write memory
 
 !in case of a complete script:
-!paste the script at the global configuration level and run after:
+!paste the script at the global configuration level and run:
 Router# copy run start
 
 **********************************************************************************
