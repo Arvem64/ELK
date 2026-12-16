@@ -11,7 +11,7 @@ path.logs: /var/log/elasticsearch
 network.host: 127.0.0.1 (default address) #(for example, in case of LAN, set to the server's private IP@ = 10.0.0.11, or to 0.0.0.0 = listen on all available network interfaces)
 http.port: 9200
 
-discovery.type: single-node #(in case of 1 node in the cluster)
+#discovery.type: single-node #(in case of 1 node in the cluster)
 
 xpack.security.enabled: true #(to enable security features: auth, TLS enforcement, RBAC "Role-Based Access Control")
 xpack.security.http.ssl.enabled: true #(to encrypt the traffic between the clients (logstash-kibana-curl) and Elasticsearch, it means Elasticsearch's REST API uses HTTPS instead of plain HTTP, it will be https://SERVER-IP@:9200) 
@@ -28,7 +28,7 @@ We do not need discovery.type, instead the nodes discover each other using disco
 cluster.name: elasticsrch-cluster
 node.name: node-1 #(change it to node-2 / node-3 on other servers)
 
-network.host: 0.0.0.0 (a routable IP@ 0.0.0.0)
+network.host: 0.0.0.0 (listen on all available IPv4 network interfaces on that machine)
 http.port: 9200
 transport.port: 9300 #(default port, for communication between nodes)
 
@@ -37,17 +37,13 @@ sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/24" port port="9300" protocol="tcp" accept'
 sudo firewal-cmd --reload
 
-cluster.initial_master_nodes: #(bootstrap --start-- the cluster using an initial set of master-eligible nodes, it means which nodes participate in creating the new cluster)
-- node-1
-- node-2
-- node-3
+#(bootstrap --start-- the cluster using an initial set of master-eligible nodes, it means which nodes participate in creating the new cluster)
+cluster.initial_master_nodes: ["node-1", "node-2" , "node-3"]
 
 #!Important: after the cluster successfully formed for the first time, remove cluster.initial_master_nodes from the configuration. This setting is only meant for the very first bootstrap. For the regular restarts, rolling updates or adding new nodes, leave it removed. With this misconfiguration, it may cause a Split-brain at the cluster management level. Once this occurs, data loss happens in two ways:: Divergent Data: some clients will write data to "Cluster A" and others to "Cluster B" // Overwritten Cluster State: bootstrapping a new cluster and pointing to an existing data path, it can overwrite the cluster metadata on disk. The original indices and data mapping become invisible to Elasticsearch, rendering the existing data unrecoverable.
 
 discovery.seed_hosts: #(a string containing the addresses separated by commas, the default value for discovery.seed_hosts is ["127.0.0.1", "[::1]"])
-- 10.0.0.11
-- 10.0.0.12
-- 10.0.0.13
+["10.0.0.11", "10.0.0.12", "10.0.0.13"]
 
 systemctl enable --now elasticsearch
 
@@ -119,28 +115,41 @@ tags: ["Suricata-logs"]
 ***********************************
 output.logstash:
 # The Logstash hosts
-hosts: ["elk-srv:5044"]
+
+#hosts option expects an array:
+#hosts: ["https://elk-srv:9200", "https://es_node1.internal.company.com:9200", "https://10.0.0.11:9200", "https://10.0.0.12:9200", "https://10.0.0.13:9200"]
 
 #in case of one way TLS (a self-signed certificate issued by Elastic Server, which acts as a certificate authority (CA)). Keep this certificate where the Issuer and SubjectName "/CN" are indentical-namely, "elk-srv":
 #ssl.certificate_authorities: ["/etc/pki/tls/certs/logstash-forwarder.crt"]
+  
+  protocol: https
+  
+    #tells Filebeat to distribute events evenly across all the listed Logstash hosts instad of picking just one at random
+    loadbalance: true
+  
+    ssl.enabled: true
+	
+	#scopy the Elastic CA's cert to the client machine
+    ssl.certificate_authorities: ["/etc/pki/tls/certs/elastic-ca/ca.crt"]
+	
+   #generate Filebeat's cert with SAN = hostname'client 
+   #opional: use in case of Logstash requires mutual TLS (client auth) => only check the CA's signature, if it's a trusted CA
+   #sudo chmod 640 /etc/pki/tls/certs/filebeat/filebeat-cert.crt
+   #sudo chmod 700 /etc/pki/tls/private/filebeat/filebeat-key.key   
+   ssl.certificate: "/etc/pki/tls/certs/filebeat/filebeat-cert.crt"
+   ssl.key: "/etc/pki/tls/private/filebeat/filebeat-key.key"   
+  
 #===================================================================================
 #-----------------------------------------------------------------------------------------------------------------------------
 #-----------------------------------------------------------------------------------------------------------------------------
 #in case of only configuring filebeat to send data straight to elasticsearch, bypassing logstash:
-
 output.elasticsearch:
-
-      #in case of exclusively specifying one host:
-      #hosts: ["https://elk-srv:9200"]
-
-      hosts: 
        
-       #adding a hostname and its corresponding IP@ works (hostnames must be resolved)
-        - "https://elk-srv:9200"
-        - "https://es_node1.internal.company.com:9200"
-        - "https://10.0.0.11:9200"
-        - "https://10.0.0.12:9200"
-        - "https://10.0.0.13:9200"
+       #adding a hostname's array and its corresponding IP@ works (hostnames must be resolved)
+	   hosts: ["https://elk-srv:9200", "https://es_node1.internal.company.com:9200", "https://10.0.0.11:9200", "https://10.0.0.12:9200", "https://10.0.0.13:9200"]
+
+       protocol: https
+       loadbalance: true
 
       #Authentication credentials:: filebeat authenticates using its elasticsearch user and password (elasticsearch cert and private key possession are automatically verified during the handshake)
       #!role must be defined on the kibana API
@@ -150,9 +159,14 @@ output.elasticsearch:
       password: "${FE_PASSWORD}"
 
       #filebeat trusts this issuing CA (it checks the signature chain against the CA cert)
+      #/etc/elasticsearch/ created on the agent machine
       #sudo ln -s "/etc/elasticsearch/certs/http_ca.crt /etc/filebeat/certs/http_ca.crt
-      ssl.certificate_authorities:
+      #ssl.certificate_authorities:
         - "/etc/filebeat/certs/http_ca.crt"
+
+      #or using the CA cert:
+      ssl.certificate_authorities:
+        - "/etc/pki/tls/certs/elastic-ca/ca.crt"
 
 #==========================================================================
 ##Bash
@@ -194,7 +208,7 @@ POST _security/user/filebeat_internal
 }
 
 #--------------------------------------------------------------------------
-#for the monitoring role, elasticsearch may return (in JSON format):
+#for the monitoring role, elasticsearch may return (in JSON format, instead of txt format):
 
 {
    "status": "green",
@@ -228,6 +242,7 @@ elasticsearch.hosts: ["https://localhost:9200"]
 #chmod chmod 640 /etc/elasticsearch/certs/http_ca.crt
 #sudo ln -s /etc/elasticsearch/certs/http_ca.crt /etc/kibana/certs/
 #kibana uses this CA to verify the elasticsearch's identity 
+#or use /etc/pki/tls/certs/elastic-ca 
 
 elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/http_ca.crt"]
 
@@ -358,17 +373,43 @@ GET /_security/user/kibana_system
 
 vi /etc/nginx/conf.d/elk-srv.conf
 
-server {
+
+#creating the ECH file
+#check Openssl version
+#ECH availible on Openssl 4.0+
+openssl version
+
+#support
+openssl ech -help
+
+#create directory 
+sudo mkdir -p /etc/echkeydir
+sudo chmod 700 /etc/echkeydir 
+
+#generating the ECH file
+#ECH (Encrypted Client Hello)= encrypt the real hostname (SNI = real hostname) and keep the public/cover hostname visible during the TLS handshake (TLS ClientHello)
+#public.company.com = cover the real hostname (client browses: es_node1.internal.company.com), only Nginx server can recover it using ECH
+sudo openssl ech -public_name public.company.com -out /etc/echkey/es_node1.internal.pem.ech
+	
+Update /etc/nginx/conf.d/elk-srv.conf
+
+http {
+	
+ #Nginx Encrypted Client Hello (ECH)
+ #ssl_ech_file = specify the ECH file
+ ssl_ech_file /etc/echkeydir/elk-srv.pem.ech;
+
+ server {
 
      #Configure SSL on port 443:
      #listen 443 ssl;
 
-     #Configure SSL on a specific address [Private-IP@]:443 :: this guarantees Nginx completely ignores requests coming from WAN interface
+     #Configure SSL on a specific address [Private-IP@]:443 = this guarantees Nginx completely ignores requests coming from WAN interface
      listen 10.0.0.11:443 ssl;
 
      #users access https://elk-srv or internal subdomain FQND:: https://es_node1.internal.company.com
 
-     server elk-srv, es_node1.internal.company.com;
+     server_name elk-srv es_node1.internal.company.com;
 
      #the public cert that Nginx presents to the browser (LAN Client) -- if users access https://elk-srv or es_node1.internal.company.com then, the cert should contain SAN=DNS:elk-srv and es_node1.internal.company.com:
      #!create symbolic links to the certificates and keys
@@ -376,17 +417,36 @@ server {
 
      #the private key is permanently stored within the server:
      ssl_certificate_key /etc/nginx/certs/nginx_identity.key;
+        
+     #===============================================================================
+     ###in case of using: generation RSA Keys method
 
-     #recommended: passphrase stored in plaintext to the tmpfs file, to decrypt the encrypted private key:
+     #recommended: passphrase stored in plaintext in the tmpfs file, to decrypt the encrypted private key:
      ssl_password_file /run/credentials/nginx.service/nginx_tls_passphrase;
 
      #tells nginx where to find the passphrase for its encrypted TLS private key and the file must have chmod 400 -- read-only:
      #!passphrase is in plaintext:
      #ssl_password_file /etc/nginx/nginx_tls_passphrase.txt;
+     #===============================================================================
 
      #ssl protocols:
      ssl_protocols TLSv1.2 TLSv1.3;
-    
+     
+     #===============================================================================     
+     #in case of using: generation EC Keys method 
+
+     ##ssl_ech_curve: which elliptic curves are allowed for the ECDHE during the TLS handshake, by default = auto
+     ##Explicitly instruct nginx to prioritize X25519 key exchange loops
+     ##if the browser doesn't support it, fallback to prime256v1
+     ##X25519MLKEM768: post-quantum hybrid ==  protects against "harvest now, decrypt later" attack
+     ##? tells nginx to ignore X25519LMLKEM, if the underlying nginx library doesn't support it rather than crashing (X25519LMLKEM = server must run openssl 3.5+)
+
+     #ssl_ech_curve ?X25519MLKEM768:X25519:prime256v1;
+
+     #recommended: set to auto => allow Openssl to provide its supported default groups 
+     #ssl_ecdh_curve auto
+     #===============================================================================
+
      #basic authentication to authenticate Nginx to Kibana:
      auth_basic "Restricted Access";
 
@@ -401,15 +461,25 @@ server {
          #reverse proxy(enabling TLS on both sides, browser <=> kibana, we configure the other side on kibana.yml)
          proxy_pass https://127.0.0.1:5601;
          
- 	     #CA used to verify Kibana's certificate, move CA certificate to /etc/nginx/certs/: 
+ 	     #CA used to verify Kibana's certificate, create a symbolic link to CA certificate(with the issuer = Elastic Certificate Tool Autogenerated CA) pointing at /etc/nginx/certs/: 
+         #sudo chown root:elasticsearch /etc/elasticsearch/certs/ca.crt;
+         #sudo chmod 640 /etc/elasticsearch/certs/ca.crt:
+         #sudo ln -s /etc/elasticsearch/certs/ca.crt /etc/nginx/certs/ca.crt
          proxy_ssl_trusted_certificate /etc/nginx/certs/ca.crt;
+
+         #tells nginx which hostnames to check against the SANs included in the Kibana_identity's certificate
+         proxy_ssl_name localhost;
+         #proxy_ssl_name 127.0.0.1;
+         
+         #do not send SNI hostname during the TLS handshake (Kibana only checks the SANs)
+         proxy_ssl_server_name off;
          
      	 #enable nginx to verify the cert presented by Kibana:
          proxy_ssl_verify on;
     
       	 #verifing the SSL/TLS certificate, we should go back up the chain of trust until we reach a self-signed Root Certificate Authority (CA), in this specific case, we defined two CAs, which is more than enough, since we signed the cert with Elastic CA = Level 1:
-         proxy_ssl_depth 2;
-         
+         proxy_ssl_verify_depth 2;
+
          #http version == nginx uses http/1.1 when communicating with kibana:
          proxy_http_version 1.1;
 
@@ -433,10 +503,11 @@ server {
 	     #forward the "Upgrade" value of the previous line to kibana:
 	     proxy_set_header Connection "upgrade";
 
-         #bypass the cache if the connection upgarde is "Websocket" because it a live connection = it tells nginx to not fetch responses from the cache:		 								
+         #bypass the cache if the connection upgrade is "Websocket" because it a live connection = it tells nginx to not fetch responses from the cache:		 								
 	     proxy_cache_bypass $http_upgrade;
 
      }
+   }
 }
 ----------------------
 ##Example of a normal HTTP request:
@@ -537,13 +608,109 @@ vi /etc/logstash/conf.d/logstash.conf
 
 input {
    
+input {
+   
+  beats {
+        port => 5044
+		ssl_enabled => true
+                
+        #cert containing hostnames = elk-srv, es-node1.internal.company and kibana-nginx.internal.company.com
+		ssl_certificate => "/path_to_beat-cert/cert.crt"
+		ssl_key => "/path_to_beat-key/key.key"
+		
+		ssl_client_authentication => "required"
+
+        #CA cert /etc/elasticsearch/certs/http_ca.crt
+        #or use /etc/pki/tls/certs/elastic-ca
+		ssl_certificate_authorities => ["/etc/pki/tls/certs/elastic-ca/ca.crt"]
+    }
 
 }
+        filter 
+		{
+              if "Messages-logs" or "Secure-logs" or "Suricata-logs" or "Zabbix-logs" in [tags]
+             {
+                mutate{
+                add_field => [ "event_received_date", "%{@timestamp}" ]
+                    }
+             }
+             if "Messages-logs" or "Secure-logs" in [tags]
+                { grok {
+                    match => { "message" => "%{SYSLOGTIMESTAMP:syslog_timestamp} %{SYSLOGHOST:syslog_hostname} %{DATA:syslog_program}(?:\[%{POSINT:syslog_pid}\])?: %{GREEDYDATA:syslog_message}" }
+                    }
+                     date {
+                        match => [ "syslog_timestamp", "MMM d HH:mm:ss", "MMM dd HH:mm:ss" ]
+                       }
+                     }
+					 
+				#legacy config  	 
+                #if "Suricata-logs" in [tags]
+                    # { date {
 
-filter {
- 
-}
+                     # match => [ "timestamp", "ISO8601" ]
+                      # }
+                       #ruby
+                        #{ code =>
+                       #'
+					   #if event.get("[suricata][event_type]") == "fileinfo"
+                        #  event.set("[suricata][fileinfo][type]", event.get("[suricata][fileinfo][magic]").to_s.split(",")[0])
+                         #end
+                        #'
+                        #}
+						
+                   if "Suricata-logs" in [tags]
+				   {
+				      JSON {
+					    source => "message"
+						target => "suricata"
+					  
+					  }
+					  date {
+                         match => [ "[suricata] [timestamp]", "ISO8601" ]
+						 target => "@timestamp"
+                             }
+				    }
 
+                   }
+                  if [http]
+                       { useragent
+                         {
+                        source => "[http][http_user_agent]"
+                        target => "[http][user_agent]"
+                       }
+                    }
+                   if [src_ip]
+                       { geoip {
+                         source => "src_ip"
+                         target => "geoip"
+                          }
+                         if ![geoip.ip]{
+                            if [dest_ip]
+                             { geoip {
+                               source => "dest_ip"
+                               target => "geoip"
+                                }
+                               }
+                            }
+                    }if "Zabbix-logs" in [tags]
+                     { csv {
+                      skip_empty_columns => true
+                      separator => ","
+                      columns => ["Severity", "Time", "Recovery time", "Status", "Host", "Problem", "Duration", "Ack", "Actions"]
+                     }
+                      date {
+					     match => [ "Time" , "yyyy-MM-dd HH:mm:ss" ]
+                             }
+                        fingerprint {
+                        key => "965210HMAC"
+                        source => ["message"]
+                        target => "Fingerprint"
+                        method => "SHA256"
+                        concatenate_sources => true
+                    }
+                 }
+            
+        }
 output {
   elasticsearch {
   
@@ -554,7 +721,7 @@ output {
     #in case of multiple nodes (hostnames and their own IPs or aliases are allowed)
     #each endpoint must pass TLS certificate verification
     #hosts => ["https://elk-srv:9200", "https://es_node1.internal.company.com:9200", "https://10.0.0.11:9200", "https://10.0.0.12:9200", "https://10.0.0.13:9200"]
-    
+     
     #enable HTTPS: "https://elk-srv:9200":: logstash sends parsed docs (events) to elasticsearch over HTTPS
     ssl_enabled => true
     #logstash trusts that issuing CA
@@ -748,7 +915,7 @@ GET _ilm/policy/logs-30-days
 #check the indices
 GET _cat/indices/logstash-*?v
 
-#check the alias and its rite index
+#check the alias and its write index
 GET _cat/aliases/logstash?v
 
 #check the lifecycle status of an index
@@ -879,7 +1046,7 @@ sudo chmod 600 /etc/pki/tls/certs/elasticstack/nginx/nginx.key
 ****************************************************************************
 ****************************************************************************
 ****************************************************************************
-###LABEL1:: USE THIS IN CASE OF RSA KEYS:: Generating the kibana_identity certificate, signed by that CA in PEM format:
+###USE THIS: IN CASE OF RSA KEYS:: Generating the kibana_identity certificate, signed by that CA in PEM format:
 
 ./bin/elasticsearch-certutil cert --ca-cert /etc/pki/tls/certs/elastic-ca/ca.crt \
 --ca-key /etc/pki/tls/private/elastic-ca/ca.key \
@@ -898,7 +1065,7 @@ sudo chmod 640 /etc/pki/tls/certs/kibana_identity/kibana_identity.crt
 
 #================================================================================
 #--------------------------------------------------------------------------------
-###LABEL2:: USE THIS IN CASE OF RSA KEYS:: Generating the nginx_identity certificate and the encrypted nginx_identity private key signed by the encrypted CA private key:
+###USE THIS: IN CASE OF RSA KEYS:: Generating the nginx_identity certificate and the encrypted nginx_identity private key signed by the encrypted CA private key:
 
 ./bin/elasticsearch-certutil cert --ca-cert /etc/pki/tls/certs/elastic-ca/ca.crt \
 --ca-key /etc/pki/tls/private/elastic-ca/ca.key \
@@ -972,6 +1139,64 @@ systemd-creds decrypt <input> <output>
 systemd-creds list
 systemd-creds has-tpm2
 
+#---------------------------------------------------------------------------------
+#####in case of: generating EC (Elliptic Curve) keys and cert for browsing Kibana = prime256v1 :: recommended if the browser only supports P-256 
+(common case if "noenc" flag set = unencrypted key + strict permissions + encrypted disk)
+
+openssl req -x509 -noenc -days 200 -newkey ec \
+-pkeyopt ec_paramgen_curve:prime256v1 \
+-keyout nginx_identity.key -out nginx_identity.crt \
+-subj "/CN=elk-srv" \
+-sha256 \
+-addext "subjectAltName=DNS:elk-srv,DNS:es_node1.internal.company.com"
+
+#noenc: no encryption (encryption may cause nginx to crash when prompting for the PEM passphrase)
+#pkeyopt = public key option:: pass custom tuning parameters to the key generation engine
+#ec_paramgen_curve = select the underlying curve parameter
+#prime256v1 = the identifier for the "curve" being generated
+##prime256v1 == secp256r1 == NIST P-256 = web browsers compatibility
+##prime256v1 = could be used in ECDHE (a key exchange algorithm) and ECDSA (a signing algorithm)
+#-pkeyopt ec_paramgen_curve:prime256v1 = explicitly set the default P-256 curve
+#-sha256 = default hashing function (for RSA and ECDSA) 
+#addtext = a req flag
+
+#P-256: can support both ECDSA signatures and ECDH key agreement
+
+#in case of generating a pair key encrypted with aes-256-cbc algorithm:
+#aes-256-cbc = encrypt the private key file; requires a passphrase (plaintext = avoid)
+#openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 \
+-aes-256-cbc -out /etc/pki/tls/private/kibana_identity_p256.key
+#sudo chmod 600 /etc/pki/tls/private/kibana_identity_p256.key
+
+#----------------------------------------------------------------------------------------
+###in case of: generating pair keys and a self-signed certificate using Ed25519 algorithm (key could be used as CA key to sign servers' certs )
+
+#ED25519 = use only when signing or verification certificates 
+#generate the ED25519 key pair
+openssl genpkey -algorithm ED25519 -out nginx_identity_Ed25519.key
+
+#file permissions
+sudo chmod 600 nginx_identity_ed25519.key
+
+#generate the certificate 
+openssl req -new  -x509 -noenc -days 200 \
+-key nginx_identity_ed25519.key \
+-subj " /CN=elk-srv" \
+-extfile <(printf "subjectAltName=DNS:elk-srv,DNS:es_node1.internal.company.com") \
+-out nginx_identity_ed25519.crt
+
+#-noenc flag omitted = prompting for a PEM passphrase to encrypt and decrypt the private key (decryption is done in-memory by KDF, by taking that passphrase + salt (random additional data from the file header) to generate the AES binary key), otherwise, in case of websites (if browsers support it), added it and set ownership and permissions to:: chown root:root and chmod 600
+#hashing function is built into the Ed25519 algorithm
+#extfile = a x509 flag
+
+#verification
+openssl x509 -in nginx_identity_ed25519.crt -text -noout
+
+#text: print a human readable text
+#noout: skip the encoded part
+
+#Info: we could use the P-256 certificate and configure nginx to prioritize x25519 via ssl_ecdh_curve X25519:prime256v1;
+
 ********************************************************************************************
 #for managing packages:
 #Redhat Dandified YUM (DNF) is the default package manager, used to install, update, search and remove RPM-based software packages. It replace the old YUM tool starting in RHEL 
@@ -1003,6 +1228,8 @@ https://www.elastic.co/guide/en/logstash/8.19/ls-security.html#ls-http-auth-basi
 https://www.elastic.co/docs/deploy-manage/deploy/self-managed/important-settings-configuration
 https://www.elastic.co/docs/deploy-manage/users-roles/cluster-or-deployment-auth/kibana-authentication#basic-authentication
 https://www.elastic.co/docs/reference/elasticsearch/command-line-tools/certutil#_synopsis_2
+https://www.elastic.co/docs/reference/beats/filebeat/logstash-output
+https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/array
 https://www.elastic.co/docs/reference/logstash/plugins
 https://www.elastic.co/docs/reference/logstash/plugins/plugin-integrations
 https://www.elastic.co/docs/reference/logstash/plugins/input-plugins
@@ -1020,7 +1247,8 @@ https://www.elastic.co/docs/reference/logstash/keystore
 http://www.elastic.co/docs/reference/beats/filebeat/keystore
 https://www.elastic.co/docs/reference/beats/filebeat/command-line-options
 https://www.elastic.co/docs/reference/beats/filebeat/privileges-to-publish-events
-https://www.elastic.co/docs/reference/elasticsearch/security-privilegeshttps://www.elastic.co/docs/reference/logstash/plugins/plugins-outputs-elasticsearch
+https://www.elastic.co/docs/reference/elasticsearch/security-privileges
+https://www.elastic.co/docs/reference/logstash/plugins/plugins-outputs-elasticsearch
 https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-security-put-role
 https://www.elastic.co/docs/reference/beats/filebeat/privileges-to-setup-beats
 https://www.elastic.co/docs/reference/beats/filebeat/configuration-ssl
@@ -1031,6 +1259,7 @@ https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-http
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-ruby
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-mutate
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-split
+https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/string-functions/split
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-csv
 https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/managing_software_with_the_dnf_tool/assembly_installing-rhel-9-content_managing-software-with-the-dnf-tool
 https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/7/html/security_guide/configuring_complex_firewall_rules_with_the_rich-language_syntax
