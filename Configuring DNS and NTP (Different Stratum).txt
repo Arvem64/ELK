@@ -31,7 +31,7 @@ Router1(config)# ip name-server 10.0.10.43
 Router1(config)# ip host dns43-srv.internal.company.com 10.0.10.43
 Router1(config)# exit
 
-Router1# copy running-config startup-config
+Router1# copy running-config startup-config	
 
 Router1# show hosts
 Router1# show running-config | include ip dns server|ip host

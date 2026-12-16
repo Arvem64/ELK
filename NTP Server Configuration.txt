@@ -4,16 +4,18 @@ NTP Server Configuration
 
 !ntp master 1 = make the router as Stratum 1
 Router(config) #ntp master 1
+
+!clock set = set the time manually => to timestamp syslogs, security events, etc 
 Router # clock set 13:44:15 12 December 2026
  
 !loopback source
 
-!create logocal interface
+!create a logical interface
 Router(config) #interface loopback 1
 Router(config-if) #ip address 192.168.0.1 255.255.255.0
 Router(config-if) # exit
 
-!use loopback 1 as the source IP for NTP packets
+!use loopback 1 as the source IP for outgoing NTP packets
 Router(config) #ntp source loopback 1
 
 !NTP authentication
@@ -27,9 +29,9 @@ Router(config) #ntp authentication-key 5 md5 PASSWORD123!
 
 !Mark key 5 as trusted 
 !tells the router to accept NTP messages with the key 5 included in the NTP packets
-!server (Router)sends NTP packet with that key and an authentication digest
+!server (Router)sends NTP packet with that key and an authentication digest (the password's hash)
 !client receive the packet and checks whether Key ID 5 is configured 
-!client uses the shared password to calculate and verify teh digest 
+!client uses the shared password to calculate and verify the digest 
 Router(config) #ntp trusted-key 5
 
 !Verification
@@ -45,7 +47,7 @@ Stratum | Meaning
 0       |reference clock(GPS, atomic clock, etc)
 1       |directly connected to a reference clock
 2       |synchonizes with a Stratum 1 server
-3       |synchonizes with a Startum 2 server
+3       |synchonizes with a Stratum 2 server
 -------------------------------------------------
 
 !NTP master 1 until 15 => valid config
