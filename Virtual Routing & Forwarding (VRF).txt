@@ -1,0 +1,29 @@
+Configuring Virtual Routing and Forwarding (VRF) 
+
+!splitting a physical router into multiple completely isolated virtual routers (each with its own separate routing table) 
+!keep administrative traffic (SSH, SNMP, Syslog) isolated from user internet traffic = out-of-band traffic
+!multi-tenancy = allow two different customers or departments to use the exact same overlapping IP addresses on the same \
+physical router without causing IP conflicts
+
+!create the VRF and enable the IPv4 routing
+Router1(config)# vrf definition MGMT-INT
+Router1(config-vrf)# address-family ipv4
+Router1(config-vrf-af)# exit-address-family
+Router1(config-vrf)# exit
+        
+!assign the physical management port to VRF and set its IP
+Router1(config)# interface GigabitEthernet 0/0
+
+!any data entering or leaving GigabitEthernet 0/0 will now only use the MGMT-INT routing table
+Router1(config-if)# vrf forwarding MGMT-INT
+
+!management gateway = 10.0.10.254
+Router1(config-if)# ip address 10.0.10.254 255.255.255.0
+Router1(config-if)# no shutdown
+Router1(config-if)# exit
+
+!add a default route for the MGMT-INT VRF pointing to the next-hop gateway
+!routes unmatched destination traffic within the MGMT-INT VRF to gateway at 10.0.10.1
+Router1(config)# ip route vrf MGMT-INT 0.0.0.0 0.0.0.0 10.0.10.1
+
+Router1# show ip route vrf MGMT-INT
