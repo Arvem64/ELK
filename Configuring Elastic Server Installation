@@ -153,11 +153,13 @@ sudo echo 10.0.0.11 elk-srv es_node1.internal.company.com | sudo tee -a /etc/hos
 getent hosts elk-srv es_node1.internal.company.com
 
 #Cert test
+#*-verify_return_error = without this flag (default behavior): if Openssl sees an expired, fake or untrusted cert from the server, \
+it just prints a warning and keeps the connection open / *without this flag: if anything is wrong with the cert it immediately drops \
+the connection and throw an error
 sudo openssl s_client -connect elk-srv:5044 -CAfile /etc/pki/tls/certs/elastic-ca/ca.crt \
 -cert /etc/pki/tls/certs/filebeat/filebeat-cert.crt \
 -key  /etc/pki/tls/private/filebeat/filebeat-key.key \
 -verify_return_error
-
 #===================================================================================
 #-----------------------------------------------------------------------------------------------------------------------------
 #-----------------------------------------------------------------------------------------------------------------------------
