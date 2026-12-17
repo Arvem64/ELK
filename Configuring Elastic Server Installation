@@ -48,7 +48,7 @@ discovery.seed_hosts: #(a string containing the addresses separated by commas, t
 systemctl enable --now elasticsearch
 
 *********************************************
-Set Built-in Users Password:
+#Set Built-in Users Password:
 cd /usr/share/elasticsearch/bin
 ./elasticsearch-reset-password -u elastic -i
 
@@ -142,7 +142,7 @@ output.logstash:
 #-----------------------------------------------------------
 #Bash
 
-#add hostname resolution entries to /etc/host/ 
+#add hostname resolution entries to /etc/hosts/ 
 #don't confuse it with /etc/resolv.conf = tells which DNS server to ask when look up unknown domains
 #elk-srv = hostname
 #es_node1.internal.company.com = alias
