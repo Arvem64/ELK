@@ -36,7 +36,7 @@ Router(config-if)# exit
 !Pool_@_Nbr = (END@ - Start@)+1 = (.13 - .11)+1 = 3 addresses
 !Servers' Range = 10.0.0.11/10.0.0.12/10.0.0.13
 !prefix-length 24 == subnet mask
-!type rotary = activate the load distribution method (the clients send TCP traffic to the public IP@ xxx.230.74.172 and the router distribute \
+!type rotary = activate the load distribution method (the clients send TCP traffic to the public IP@ xxx.230.74.172 and the router distributes \
 those incoming connections across the servers in the pool - acting as a TCP Load Balancer - using the round-robin algorithm (cycling through that pool list))
 
 Router(config)# ip nat pool POOL_SERVERS 10.0.0.11 10.0.0.13 prefix-length 24 type rotary
