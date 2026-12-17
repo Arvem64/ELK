@@ -1,93 +1,434 @@
-Enhanced Interior Gateway Routing Protocol (EIGRP): is classified as an advanced distance-vector routing protocol (Algorithm DUAL)
+Enhanced Interior Gateway Routing Protocol (EIGRP = IP Protocol 88): is classified as an advanced distance-vector routing protocol (Algorithm DUAL = Diffusing Update Algorithm)
 
+Internal EIGRP's default AD (Administrative Distance) = 90 /External EIGRP' = 170 /EIGRP summary route = 5
+Administrative Distance = select which protocol "route source = in this case, Internal EIGRP" to opt for => lowest AD wins
+
+hello packet = neighbor discovery = use multicast address 224.0.0.10
+hello packet contains: AS number, hold time, K-values, router information, EIGRP parameters
+hello contains K-values == k1=1(bandwidth)/ k2=0(load)/ k3=1(total delay)/ k4=0(reliability)/ k5=0(extra reliability)
+
+EIGRP packets = hello, update, query, reply, ACK
+
+AD = pick which protocol to trust first
+Cost/Metric = compare paths inside the same protocol
+
+Cost = metric (FD/AD) = slowest bandwidth + total delay (default K-values) = lower wins
+
+Metric = 256 x (10000000/min_bandwidth_kbps + sum_of_delays/10) == 256 x [K1(10^7/BW) + K2(10^7/BW)(Load/(256-Load)) + K3D] x [K5/(Reliability + K4)] == 256 x [(10^7/BW) + (D/10)]
+10000000 kbps = 10Gbps is the reference speed
+10000000/min_bandwidth_kbps (BW) = turn bandwidth into a cost
+D = delays = add interface delays along the path == more hops = more delays
+10 = cisco tracks delay in tens of microsecondes (10^-6 sec)
+x256 = EIGRP stretches the IGRP's 24-bit metric to 32 bits
+
+!----------------------------------------
 !Connecting Company Branches Using EIGRP
 
-!3 sites:
-!Headquarter HQ: R1 
-!g0/0 = 192.168.10.1/24
-!g0/1 = 10.0.12.1/30
-!g0/2 = 10.0.13.1/30
+!4 sites:
+!Headquarter HQ: R1 C8300-2N2S-4T2X 
+!g0/0/0 = 192.168.10.1/24
+!g0/0/1 = 172.168.1.0/27
+!g0/0/2 = 10.0.13.1/30
+!g0/0/3 = 10.0.14.1/30
+
+!could also be used for LAN Connection
+!Ten0/0/4 SPF+ = 10.0.12.1/30
 
 !Branch1: R2
-!g0/0 = 192.168.20.1/24
-!g0/1 = 10.0.12.2/30
+!g0/0/0 = 192.168.20.1/24
+!Ten0/0/4 SPF+ = 10.0.12.2/30
 
 !Branch2: R3
-!g0/0 = 192.168.30.1/24
-!g0/1 = 10.0.13.2/30
+!g0/0/0 = 192.168.30.1/24
+!g0/0/1 = 10.0.13.2/30
 
-!-------------------------
-R1(config)# interface g0/0
+!Branch3: R4
+!g0/0/0 = 192.168.40.1/24
+!g0/0/1 = 10.0.14.2/30
+
+!------------------------------------
+!key chain = store the authentication keys used by routing protocols
+!EIGRP-KEY = key chain's name
+!authentication = md5
+!key 1 = create authentication key number 1 == the key ID and password must match on both sides
+!key-sharing = define the shared password between the connected EIGRP neighbors
+R1(config)# key chain EIGRP-KEY-R1-R2
+R1(config-keychain)# key 1
+R1(config-keychain-key)# key-sharing EIGRP123$$!
+R1(config-keychain-key)# exit
+R1(config-keychain)# exit
+
+R1(config)# key chain EIGRP-KEY-R1-R3
+R1(config-keychain)# key 2
+R1(config-keychain-key)# key-sharing EIGRP123$$!!
+R1(config-keychain-key)# exit
+R1(config-keychain)# exit
+
+R1(config)# key chain EIGRP-KEY-R1-R4
+R1(config-keychain)# key 3
+R1(config-keychain-key)# key-sharing EIGRP123$$!!!
+R1(config-keychain-key)# exit
+R1(config-keychain)# exit
+
+R1(config)# interface g0/0/0
 R1(config-if)# ip address 192.168.10.1 255.255.255.0
+
+!speed (default: auto) = explicitly set, determine how fast the interface operates: 10Mbps/100Mbps/1Gbps/10Gbps (negotiation with the peer device)
+R1(config-if)# speed auto
+
+!duplex (default: auto) = explicitly set, determine how devices send and receive data (negotiation with the peer device)
+!!half-duplex = sends or receives, but not both simultaneously 
+!!full-duplex sends and receives simultaneously
+!!duplex is tied to speed, if half/full set = speed must be set too, otherwise the router may block it
+!!10G Copper(10GBASE-T) = auto-negotiation is mandatory per IEEE standards for this series => lead to 10Gbps and FullDuplex automatically
+!!10G Fiber(SPF+) = no traditional speed/duplex negotiation => 10000Mbps/FullDuplex automatically agreed upon 
+R1(config-if)# duplex auto
 R1(config-if)# no shutdown
-R1(config-if)# exit
-R1(config)# interface g0/1
+
+!applying VLSM instead of FLSM
+!CIDR /27 = Bloc size == 32 IPs
+R1(config)# interface g0/0/1
+R1(config-if)# description Boundary Router 
+R1(config-if)#ip address 172.168.1.1 255.255.255.224
+R1(config-if)# bandwidth 1000000
+R1(config-if)# delay 10000
+R1(config-if)# no shutdown
+
+!*an SPF+ interface
+R1(config-if)# interface TenGigabitEthernet0/0/4
 R1(config-if)# ip address 10.0.12.1 255.255.255.252
+
+!set the hello packet interval to the default value = 5sec
+!send hello packet every 5sec to keep the relationship between R1 and R2 alive
+!routes sent once
+R1(config-if)# ip hello-interval eigrp 100 5
+
+!set the hold time, default = 15sec
+!R1 counts down to 0, if no hello packet arrives, drop the neighbor router and its routes from the routing table
+R1(config-if)# ip hold-time eigrp 100 15
+
+!ip authentication = enable interface authentication 
+!mode eigrp = applies authentication to EIGRP
+!100 = EIGRP AS Number
+!md5 = specify MD5 authentication == generate a digest using the shared password and EIGRP packets content
+R1(config-if)# ip authentication mode eigrp 100 md5
+
+!specify which password/key chain to use 
+!ip authentication = authentication config
+!key-chain = select the key chain containing the password
+!eigrp 100 = apply it to EIGRP AS 100
+!EIGRP-R2-R1 = name of the key chain containing the password
+!R1 calculates the authentication hash using MD5 and the shared password and the packet (Hello or Update...), adds it to the EIGRP packet and send it, R2 uses its own password to veify the digest
+R1(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R2
+
+!bandwidth = tells to consider the interface bandwidth as *10Gbps when calculating its metric (it does not physically limit Ten0/1 to 1 Gbps)
+!in this case, we keep 1 Gbps
+R1(config-if)# bandwidth 1000000
+
+!delay = tells how much time (time configured, not measured) a packet is expected to take across an interface to arrive to the next hop
+!set delay = 10000 x 10 μs = 100000 μs = 100 ms
+!when other metrics are tied, use the lowest delay's accumulation between routers to decide
+R1(config-if)# delay 10000
 R1(config-if)# no shutdown
-R1(config-if)# exit
-R1(config)# interface g0/2
+
+R1(config-if)# interface g0/0/2
 R1(config-if)# ip address 10.0.13.1 255.255.255.252
+R1(config-if)# ip hello-interval eigrp 100 5
+R1(config-if)# ip hold-time eigrp 100 15
+R1(config-if)# ip authentication mode eigrp 100 md5
+R1(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R3
+R1(config-if)# bandwidth 1000000
+R1(config-if)# delay 10000
+R1(config-if)# no shutdown
+
+R1(config-if)# interface g0/0/3
+R1(config-if)# ip address 10.0.14.1 255.255.255.252
+R1(config-if)# ip hello-interval eigrp 100 5
+R1(config-if)# ip hold-time eigrp 100 15
+R1(config-if)# ip authentication mode eigrp 100 md5
+R1(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R4
+R1(config-if)# bandwidth 1000000
+R1(config-if)# delay 10000
 R1(config-if)# no shutdown
 R1(config-if)# exit
 
-!-------------------------
-R2(config)# interface g0/0
+!---------------------------
+R2(config)# key chain EIGRP-KEY-R1-R3
+R2(config-keychain)# key 1
+R2(config-keychain-key)# key-sharing EIGRP123$$!
+R2(config-keychain-key)# exit
+R2(config-keychain)# exit
+
+R2(config)# interface g0/0/0
 R2(config-if)# ip address 192.168.20.1 255.255.255.0
 R2(config-if)# no shutdown
-R2(config-if)# exit
-R2(config)# interface g0/1
-R2(config-if)# ip address 10.0.20.2 255.255.255.252
+
+R2(config-if)# interface TenGigabitEthernet0/0/4
+R2(config-if)# ip address 10.0.12.2 255.255.255.252
+R2(config-if)# ip hello-interval eigrp 100 5
+R2(config-if)# ip hold-time eigrp 100 15
+R2(config-if)# ip authentication mode eigrp 100 md5
+R2(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R3
+R2(config-if)# bandwidth 1000000
+R2(config-if)# delay 10000
 R2(config-if)# no shutdown
 R2(config-if)# exit
 
 !-------------------------
-R3(config)# interface g0/0
+R3(config)# key chain EIGRP-KEY-R1-R3
+R3(config-keychain)# key 2
+R3(config-keychain-key)# key-sharing EIGRP123$$!!
+R3(config-keychain-key)# exit
+R3(config-keychain)# exit
+
+R3(config)# interface g0/0/0
 R3(config-if)# ip address 192.168.30.1 255.255.255.0
 R3(config-if)# no shutdown
-R3(config-if)# exit
-R3(config)# interface g0/1
+
+R3(config-if)# interface g0/0/1
 R3(config-if)# ip address 10.0.13.2 255.255.255.252
+R3(config-if)# ip hello-interval eigrp 100 5
+R3(config-if)# ip hold-time eigrp 100 15
+R2(config-if)# ip authentication mode eigrp 100 md5
+R3(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R3
+R3(config-if)# bandwidth 1000000
+R3(config-if)# delay 10000
 R3(config-if)# no shutdown
 R3(config-if)# exit
+
+!-------------------------------------
+R4(config)# key chain EIGRP-KEY-R1-R4
+R4(config-keychain)# key 3
+R4(config-keychain-key)# key-sharing EIGRP123$$!!!
+R4(config-keychain-key)# exit
+R4(config-keychain)# exit
+
+R4(config)# interface g0/0/0/0
+R4(config-if)# ip address 192.168.40.1 255.255.255.0
+R4(config-if)# no shutdown
+
+R4(config-if)# interface g0/0/1
+R4(config-if)# ip address 10.0.14.2 255.255.255.252
+R4(config-if)# ip hello-interval eigrp 100 5
+R4(config-if)# ip hold-time eigrp 100 15
+R4(config-if)# ip authentication mode eigrp 100 md5
+R4(config-if)# ip authentication key-chain eigrp 100 EIGRP-KEY-R1-R4
+R4(config-if)# bandwidth 1000000
+R4(config-if)# delay 10000
+R4(config-if)# no shutdown
+R4(config-if)# exit
 
 !-------------------------
 !EIGRP Configuration
 
+!100 = eigrp requires the same AS number on routers that need to become EIGRP neighbors
 R1(config)# router eigrp 100
 R1(config-router)# eigrp router-id 1.1.1.1
 R1(config-router)# network 192.168.10.0 0.0.0.255
 R1(config-router)# network 10.0.12.0 0.0.0.3 
 R1(config-router)# network 10.0.13.0 0.0.0.3
+
+!disable automatic classful summarization	 
 R1(config-router)# no auto-summary
-R1(config-router)# passive-interface g0/0
+
+!stop EIGRP hello packets and neighbor formation on that interface, but still advertises its connected network to other EIGRP neighbors => prevent rogue routes injection
+R1(config-router)# passive-interface g0/0/0
 R1(config-router)# exit
 
-!--------------------------
+!-----------------------------
 R2(config)# router eigrp 100
 R2(config-router)# eigrp router-id 2.2.2.2
 R2(config-router)# network 192.168.20.0 0.0.0.255
 R2(config-router)# network 10.0.12.0 0.0.0.3 
 R2(config-router)# no auto-summary 
-R2(config-router)# passive-interface g0/0
+R2(config-router)# passive-interface g0/0/0
+
+!equal-cost paths = default mode
+!maximum-paths = allow up to 4 equal-cost paths in the routing table, to simultaneously forward traffic to the same destination (for load balancing (same metric)), R2 could installs the best path (successor) with/without a similar metric (feasible successor) = 1000, in this case
+!!Reported Distance (RD) belongs to the neighbor's perspective == R2(metric 600) -> R3 => R3(metric 0) -> Destination LAN
+!!FD belongs to the local router's perspective ==> FD(R2) = 400 (R2 link cost to R1) + 600 (R1 link cost to R3) + 0 (R3 link cost to LAN) = 1000
+!!best path (successor = with FD 1000) => R2 -> R1 -> R3
+!maximum-paths <1-32>:: default: 4
+R2(config-router)# maximum-paths 4
+
+!variance = allow up to 2 unequal-cost paths to simultaneously forward traffic to the same destination (for load balancing (different metric))
+!!the unequal-cost paths must satisfy both conditions: 
+!!RD(alternative) < FD(successor) ==> preventing routing loops (ensuring that R4 can reach the destination without going back through R2)
+!!FD(alternative) <= FD(successor) * Variance
+!!!reported distance/ advertised distance (the total metric from the local router's neighbor all the way to the destination) < feasibility distance (total of the all metrics all the way to the destination, including the link cost from the local router to the neighbor) and FD (Feasible Successor) <= FD (Successor) * Variance 
+!!R2 (the local router which calculates the route) => R3 destination == 192.168.30.0/24
+!!assuming there's a R4 connected to R2 and R3: path2 (alternative = with FD 1200) => R4 -> R3 ==> R3 reports metric 0 to R4/ R4 -> R2 ==> R4 reports metric 800 to R2 => 800 < 1000 ==> RD(R4) < FD(Successor = R2)
+!!with variance set to 2 == 1000*2 = 2000 ==> select backup or alternative path with a metric less than or equal to 2000 ==> FD(alternative = 1200) <= 1000 (successor) x 2 (variance) = 2000 ==> Alternative Selected
+!variance = allow qualifying unequal-cost feasible successor paths to be installed in the routing table for load balancing instead of staying in the topology table (stays hidden in that table waiting for successor's failure), so the router can actively send traffic over both unequal-cost paths at the same time
+!!best path (successor = with FD 1000) => R2 -> R1 -> R3
+!variance <1-128>:: default: 1
+R2(config-router)# variance 2
+
+!prevent this router from becoming a transit router (R1 forwards traffic between other routers R2 & R3)
+!R2 = branch router and R1 = transit router
+R2(config-router)# eigrp stub
 R2(config-router)# exit
 
 !--------------------------
 R3(config)# router eigrp 100
-R3(config-router)# eirgp router-id 3.3.3.3 
-R3(config-router)# network 192.168.30.0 0.0.0.3
+R3(config-router)# eigrp router-id 3.3.3.3 
+R3(config-router)# network 192.168.30.0 0.0.0.255
 R3(config-router)# network 10.0.13.0 0.0.0.3
 R3(config-router)# no auto-summary
-R3(config-router)# passive-interface g0/0
+R3(config-router)# maximum-paths 2
+R3(config-router)# variance 2
+R3(config-router)# eigrp stub
+R3(config-router)# passive-interface g0/0/0
 R3(config-router)# exit
 
+!--------------------------------
+R4(config)# router eigrp 100
+R4(config-router)# eigrp router-id 4.4.4.4
+R4(config-router)# network 192.168.40.0 0.0.0.255
+R4(config-router)# network 10.0.14.0 0.0.0.3 
+R4(config-router)# no auto-summary
+R4(config-router)# maximum-paths 2
+R4(config-router)# variance 2
+R4(config-router)# passive-interface g0/0/0
+
+!make this router as transit router => could be selected as Feasible Successor
+!R4(config-router)# eigrp stub
+R4(config-router)# exit
+
+!------------------------------------------
+!------------------------------------------
+!------------------------------------------
+!Classic EIGRP: manual summarization
+
+R1: l0 10.0.0.0/16 - l1 10.1.0.0/16 - l2 10.2.0.0/15 - l3 10.3.0.0/16
+R2: l0 172.16.4.0/24 - l1 172.16.5.0/24 - l2 172.16.6.0/24 - l3 172.16.7.0/24
+
+R1: advertised summary-address 10.0.0.0/14 toward central router R2 (Receiver)
+R3: advertised summary-address 172.16.4.0/22 toward central router R2 (Receiver)
+
+!-------------------------
+!R1 configuration 
+
+!configure manual summary
+
+R1(config)# interface g0/0/0
+R1(config-if)# ip address 192.168.1.1 255.255.255.0
+
+!Classic EIGRP: manually configure route summarization on the interface, unlike the EIGRP Named Mode where it's set under the router eigrp <AS>
+!ip summary-address = combine multiple routes into one advertisement
+!100 = EIGRP autonomous system number
+R1(config-if)# ip summary-address eigrp 100 10.0.0.0 255.252.0.0
+
+R1(config-if)# ip hello-interval eigrp 100 5
+R1(config-if)# ip hold-time eigrp 100 15
+R1(config-if)# no shutdown
+R1(config-if)# exit
+
+!-------------------------
+!EIGRP 100 configuration
+
+R1(config)# router eigrp 100
+R1(config-router)# eigrp router-id 1.1.1.1
+R1(config-router)# network 10.0.0.0 0.3.255.255
+R1(config-router)# network 192.168.1.0 0.0.0.255
+R1(config-router)# no auto-summary
+R1(config-router)# eigrp stub
+R1(config-router)# exit
+
 !--------------------------
-!verification
+!R2 configuration 
 
-R1# show ip eirgp neighbors
-R1# show ip eirgp topology
-R1# show ip route eigrp
+!R2 only receives advertised networks
+
+R2(config)# interface g0/0/0
+R2(config-if)# ip address 192.168.1.2 255.255.255.0
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+R2(config)# interface g0/1
+R2(config-if)# ip address 192.168.2.1 255.255.255.0
+R2(config-if)# no shutdown
+R2(config-if)# exit
+
+!-------------------------
+!EIGRP 100 Configuration
+
+R2(config)# router eigrp 100
+R2(config-router)# eigrp router-id 2.2.2.2
+R2(config-router)# network 192.168.1.0 0.0.0.255
+R2(config-router)# network 192.168.2.0 0.0.0.255
+R2(config-router)# no auto-summary
+R2(config-router)# maximum-paths 2
+R2(config-router)# variance 2
+R2(config-router)# eigrp stub
+R2(config-router)# exit
+
+!-------------------------
+!R3 configuration
+
+!configure manual summary
+
+R3(config)# interface g0/0/0
+R3(config-if)# ip address 192.168.2.2 255.255.255.0
+R3(config-if)# ip summary-address eigrp 100 172.16.4.0 255.252.0.0
+R3(config-if)# ip hello-interval eigrp 100 5
+R3(config-if)# ip hold-time eigrp 100 15
+R3(config-if)# no shutdown
+R3(config-if)# exit
+
+!-------------------------
+!EIGRP 100 Configuration
+
+R3(config)# router eigrp 100
+R3(config-router)# eigrp router-id 3.3.3.3
+R3(config-router)# network 192.168.2.0 0.0.0.255
+R3(config-router)# network 172.16.4.0 0.0.3.255
+R3(config-router)# no auto-summary
+R3(config-router)# maximum-paths 2
+R3(config-router)# variance 2
+R3(config-router)# eigrp stub
+R3(config-router)# exit
+
+!--------------------------------
+!EIGRP 100 Configuration
+
+R4(config)# router eigrp 100
+R4(config-router)# eigrp router-id 4.4.4.4
+R4(config-router)# network 192.168.40.0 0.0.0.255
+R4(config-router)# network 10.0.14.0 0.0.0.3 
+R4(config-router)# no auto-summary
+R4(config-router)# maximum-paths 2
+R4(config-router)# variance 2
+R4(config-router)# eigrp stub
+R4(config-router)# passive-interface g0/0
+R4(config-router)# exit
+
+!--------------------------
+!verification (troubleshooting)
+
+R1# show ip eigrp neighbors
+R1# show ip eigrp topology
 R1# show ip route
+R1# show ip interface brief
+R1# show ip protocols
 
+!on the EIGRP router
+R1# show ip route eigrp
+!D = route learned through EIGRP
+!D EX = EIGRP extenal route (redistributed)
+!Null0 = if a packet arrives for an address within that summary (e.g. 10.1.1.10) but R2 has no more specific route for it \
+(e.g. D 10.0.0.0/14 via 192.168.1.1 (R1 gateway g0/0 connected to R2)), it forwards it to R1, this later checks its routing table, \
+if it has no specific route for it too, it gets discarded (send packet to Null0) rather than being forwarded back toward the neighbor\
+=> it prevents routing loops between R1 and the sender 
 
+R2# show ip route
+D 10.0.0.0/14 is a summary, 00:00:10, Null0
 
- 
+!on the OSPF router
+R5# show ip route ospf
+!O = ospf intra-area
+!O IA = ospf intra-area
+!O E1 = ospf external type 1
+!O E2 = ospf external type 2
+
+https://www.cisco.com/c/en/us/support/docs/ip/enhanced-interior-gateway-routing-protocol-eigrp/16406-eigrp-toc.html
