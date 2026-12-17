@@ -138,7 +138,26 @@ output.logstash:
    #sudo chmod 700 /etc/pki/tls/private/filebeat/filebeat-key.key   
    ssl.certificate: "/etc/pki/tls/certs/filebeat/filebeat-cert.crt"
    ssl.key: "/etc/pki/tls/private/filebeat/filebeat-key.key"   
-  
+
+#-----------------------------------------------------------
+#Bash
+
+#add hostname resolution entries to /etc/host/ 
+#don't confuse it with /etc/resolv.conf = tells which DNS server to ask when look up unknown domains
+#elk-srv = hostname
+#es_node1.internal.company.com = alias
+#important:: -a flag = append == add the new line to the bottom of the /etc/hosts, without wiping out the entire file
+sudo echo 10.0.0.11 elk-srv es_node1.internal.company.com | sudo tee -a /etc/hosts
+
+#verification
+getent hosts elk-srv es_node1.internal.company.com
+
+#Cert test
+sudo openssl s_client -connect elk-srv:5044 -CAfile /etc/pki/tls/certs/elastic-ca/ca.crt \
+-cert /etc/pki/tls/certs/filebeat/filebeat-cert.crt \
+-key  /etc/pki/tls/private/filebeat/filebeat-key.key \
+-verify_return_error
+
 #===================================================================================
 #-----------------------------------------------------------------------------------------------------------------------------
 #-----------------------------------------------------------------------------------------------------------------------------
@@ -371,9 +390,7 @@ GET /_security/user/kibana_system
 #*******************************************************************************
 #Configuring Nginx over SSL:
 
-vi /etc/nginx/conf.d/elk-srv.conf
-
-
+##first, run  this:
 #creating the ECH file
 #check Openssl version
 #ECH availible on Openssl 4.0+
@@ -390,8 +407,9 @@ sudo chmod 700 /etc/echkeydir
 #ECH (Encrypted Client Hello)= encrypt the real hostname (SNI = real hostname) and keep the public/cover hostname visible during the TLS handshake (TLS ClientHello)
 #public.company.com = cover the real hostname (client browses: es_node1.internal.company.com), only Nginx server can recover it using ECH
 sudo openssl ech -public_name public.company.com -out /etc/echkey/es_node1.internal.pem.ech
-	
-Update /etc/nginx/conf.d/elk-srv.conf
+
+#---------------------------------
+vi /etc/nginx/conf.d/elk-srv.conf
 
 http {
 	
@@ -779,6 +797,13 @@ sudo -u logstash /usr/share/logstash/bin/logstash-keystore --path.settings /etc/
 #logstash keystore where passwords are stored = /etc/logstash/logstash.keystore
 ##-u logstash (user created when installing the Logstash RPM): run the cmd as the linux user "logstash" and not as root like in case of "elasticsearch" and "kibana", their keystores are managed as root, the same for "sudo filebeat"
 ##--path.settings /etc/logstash: tells logstash keystore cmd where to find the config and keystore
+
+#verification
+#openssl dgst = invoke Openssl's *message digest (hashing) utility
+#*message digest (hashing) = the generaated hash by the SHA256's hashing function  
+#-hmac = add this secret key "9621HMAC" into the mix (digest) to guarantee that only the ones who know this key can create of verifiy the matching code
+#message in the cmd below == source => ["message"]
+#openssl dgst -sha256 -hmac "96210HMAC" message
 
 #=======================================================================
 
