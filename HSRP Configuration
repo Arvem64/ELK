@@ -23,6 +23,9 @@ R1(config-if)# standby 1 ip 192.168.1.1
 !preempt = tells a Higher-priority HSRP router that it can take back the Active role when it becomes available again
 R1(config-if)# standby 1 priority 110
 R1(config-if)# standby 1 preempt
+
+!track g0/0 is it goes down set its priority to 110 - 30 = 80 
+R1(config-if)# standby 1 track g0/0 30
 R1(config-if)# end
 
 R1# write memory
@@ -47,6 +50,7 @@ R2(config-if)# standby 1 ip 192.168.1.1
 !Set Priority/Preempt
 R2(config-if)# standby 1 priority 100
 R2(config-if)# standby 1 preempt
+R2(config-if)# standby 1 track g0/0 30
 R2(config-if)# end
 
 R2# write memory
