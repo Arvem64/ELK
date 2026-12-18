@@ -48,13 +48,13 @@ In elliptic curve math, "x" = scalar multiplication--adding the point G to itsel
 
 1. Browser Public Key A (Ephemeral key):
             
-           A = (a x G)(mod p) ==> ECDHE coordinate 
+           A = (a x G)(mod p) ==> ECDHE coordinate  => Client Hello
 
 The browser sends this to the server over the internet
 
 2. Server Public Key B (Ephemeral key):
             
-           B = (b x G)(mod p) ==> ECDHE coordinate
+           B = (b x G)(mod p) ==> ECDHE coordinate => Server Hello
 
 The server sends this to the browser over the internet
 
@@ -70,8 +70,6 @@ Both sides take the public key they received and multiply it by their own privat
  
 This AES-256-GCM session key is locally calculated and used for encrypting passwords and every message after this point--including the website certificate and identity\
 signatures-- using those handshake keys. 
-1. ECDHE creates a temporary shared key so your connection is encrypted.
-2. ECDSA signs those temporary ECDHE keys so you know you are talking to the real website and not an imposter.
 
 --------------------------------------------------------------------
 --------------------------------------------------------------------
@@ -137,11 +135,28 @@ TLS 1.3   | RSA or ECDSA (prefers   | Mandated ECDHE or DHE    | AES-GCM or
 ********************************************************************************
 #ECDSA = Elliptic Curve Digital Signature Algorithm
 
-#ECDSA = prove the server's identity and prevent man-in-the-middle attack
-#ECDSA == the server uses the long-term private key tied to its SSL/TLS cert to digitally sign the temporary ECDHE handshake parameters(curve number - curve type and public key) \
-the client verifies this signature using the public key inside the server's cert
-#ECDSA digitally signs that key exchange (the ephemeral public keys only signed by the server) to prove website's identity and prevent from tampering with it
+#ECDSA = prove the server's identity (prove the corresponding private key possession) and prevent man-in-the-middle attack
+#ECDSA == the server uses the long-term private key tied to its SSL/TLS cert to digitally sign the TLS handshake* parameters, the client verifies \
+this signature using the public key inside the server's cert
+#ECDSA digitally signs that key exchange (part of the handshake: the ephemeral public keys only signed by the server) to prove website's identity \
+and prevent from tampering with it
 
+#*the signed TLS handshake transcript includes: All hanshake messages exchanged up to sending "CertificateVerify" during the handshake by the server, to the browser
+#1 Client Hello:
+ #    - Browser's supported TLS version
+ #    - Supported cipher suites
+ #	  - ECDHE public key (key share)
+
+#2 Server Hello:
+ #    - Select TLS version and cipher suite    	 
+ #	  - Server's ECDHE public key (key share)
+ 
+#3 EncryptedExtenstions:
+#     - Additional server handshake parameters
+#4 Certificate:
+#     - Servers certificate and public key
+
+#---------------------------------------------------------------------------------------
 #in case of: generating pair keys and a self-signed certificate using Ed25519 algorithm (key could be used as CA key to sign servers' certs )
 
 #ED25519 = use only when signing or verification certificates 
