@@ -10,8 +10,18 @@ Router1(config)# vrf definition MGMT-INT
 Router1(config-vrf)# address-family ipv4
 Router1(config-vrf-af)# exit-address-family
 Router1(config-vrf)# exit
-        
-!assign the physical management port to VRF and set its IP
+       
+Router1(config)# vrf definition BRANCH-INT
+Router1(config-vrf)# address-family ipv4
+Router1(config-vrf-af)# exit-address-family
+Router1(config-vrf)# exit
+
+Router1(config)# vrf definition CENTRAL-INT
+Router1(config-vrf)# address-family ipv4
+Router1(config-vrf-af)# exit-address-family
+Router1(config-vrf)# exit
+
+!assign the physical management port to MGMT-INT VRF and set its IP
 Router1(config)# interface GigabitEthernet 0/0
 
 !any data entering or leaving GigabitEthernet 0/0 will now only use the MGMT-INT routing table
@@ -22,8 +32,24 @@ Router1(config-if)# ip address 10.0.10.254 255.255.255.0
 Router1(config-if)# no shutdown
 Router1(config-if)# exit
 
-!add a default route for the MGMT-INT VRF pointing to the next-hop gateway
-!routes unmatched destination traffic within the MGMT-INT VRF to gateway at 10.0.10.1
-Router1(config)# ip route vrf MGMT-INT 0.0.0.0 0.0.0.0 10.0.10.1
+Router1(config)# interface GigabitEthernet 0/1
+Router1(config-if)# vrf forwarding BRANCH-INT
+Router1(config-if)# ip address 192.168.0.254 255.255.255.0
+Router1(config-if)# no shutdown
+Router1(config-if)# exit
 
+Router1(config)# interface GigabitEthernet 0/2
+Router1(config-if)# vrf forwarding CENTRAL-INT
+Router1(config-if)# ip address 10.0.10.254 255.255.255.0
+Router1(config-if)# no shutdown
+Router1(config-if)# exit
+
+!add a default route for the MGMT-INT VRF pointing to the next-hop gateway
+!route unmatched destination traffic within the MGMT-INT VRF, CENTRAL-INT VRF and BRANCH-INT VRF to the gateways at 10.0.10.1 and 192.168.0.1(global routing table)
+!global = force resolving the next-hop through the global routing table, not through another VRF
+Router1(config)# ip route vrf MGMT-INT 0.0.0.0 0.0.0.0 10.0.10.1 global
+Router1(config)# ip route vrf BRANCH-INT 0.0.0.0 0.0.0.0 192.168.0.1 global
+Router1(config)# ip route vrf CENTRAL-INT 0.0.0.0 0.0.0.0 10.0.10.1 global
+
+Router1# show vrf
 Router1# show ip route vrf MGMT-INT
