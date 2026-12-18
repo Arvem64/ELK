@@ -39,6 +39,17 @@ Router #show clock
 Router #show ntp status
 Router #show ntp associations
 
+!--------------------------------------------------
+!Router2 receiving NTP packets
+
+Router(config) #ntp authenticate
+Router2(config) #ntp authentication-key 5 md5 PASSWORD123!
+Router2(config) #ntp trusted-key 5
+
+!use key 5 to authenticate NTP associations
+Router2(config) #ntp server 192.168.0.1 key 5
+
+!-----------------------------------------
 
 !NTP Stratum
 ------------------------------------------------
