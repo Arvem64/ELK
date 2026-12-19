@@ -1,7 +1,8 @@
 Configuring Rapid-PVST+ (Rapid Per-Vlan Spanning Tree Plus Protocol)
 
 !in case of small to medium networks
-!SW1: root primary = the root bridge does not receive superior BPDUs that would change its root status under normal operations => so, SW1 can be both the root bridge and a switch connected to end devices
+!SW1: root primary = the root bridge does not receive superior BPDUs that would change its root status under normal operations => \
+so, SW1 can be both the root bridge and a switch connected to end devices
 !SW2: root secondary, if SW1 fails
 
 !------------------------------------------------------------
@@ -13,14 +14,42 @@ SW1(config)# spanning-tree mode rapid-pvst
 !in this case, we set the SW1 as the preferred root bridge (with the lowest Bridge ID = e.g. 24576) for these VLANs
 SW1(config)# spanning-tree vlan 10,15,16 root primary
 
+!switch-to-downstream-switch
+SW1(config)# interface range GigabitEthernet 0/0-1
+
+!apply Root Guard when = switch-to-switch link
+!protect the Root SW1 = prevent a downstream switch from advertising itself as a better Root Bridge (lower BID = taking over as Root Bridge) 
+!don't allow another switch to become Root Bridge through this port
+SW1(config-if-range) #spanning-tree guard root
+
+
+!switch-to-switch
+SW1(config)# interface range GigabitEthernet 0/4-5
+
+SW1(config-if-range) #spanning-tree guard root
+
+!assuming SW1 is connected to SW2 via g0/2-3 (primary link) and g0/4-5 redundant
+!apply guard loop only on redundant switch-to-switch links
+!preventing from causing layer 2 loops  by unexpecteldy missing BDPUs  
+!*if expected BPDUs suddenly stop arriving, Loop Guard prevents the port from incorrectly transitioning to "forwading" state => \
+loop guard places it into the "Loop-Inconsistent" state (prventing from forwading data frames until BDPUs return, the port automatically recover)
+!don't allow missing BDPUs to create an STP loop
+SW1(config-if-range) #spanning-tree guard loop
+
 SW1# show spanning-tree
 
 !show STP root and ports
 SW1# show spanning-tree vlan 10
-
+SW1# show spanning-tree root
+SW1# show spanning-tree inconsistentports
 SW1# show spanning-tree interface GigabitEthernet 0/1 detail
 
-!-------------------------------------------------------------
+!*Summary:
+!SW1 sends BPDUs through its designated ports (primay and alternative ports) and forwards ordinary data via the primary link
+!if SW2 stops receiving BDPUs on the alternative link ==> its previously learned information expires
+!SW2 may transition alternative link to forwading after its STP information expires 
+!with loop guard, SW2 places that port into loop-inconsistent state => prevent from transitionning to forwarding, layer 2 loops, broadcast storms
+!-------------------------------------------------------------------
 !set a backup switch = root secondary (e.g. Bridge ID = 28672)
 
 SW2(config)# spanning-tree mode rapid-pvst
@@ -28,18 +57,24 @@ SW2(config)# spanning-tree mode rapid-pvst
 !set SW2 as the root secondary or explicitly set a higher priority (default priority:: spanning-tree vlan 10,15,16 priority 32768) to keep it behind SW1
 SW2(config)# spanning-tree vlan 10,15-16 root secondary
 
+!assuming SW2 is connected to SW1 via g0/2-3 (primary link) and g0/4-5 redundant
+SW2(config)# interface range GigabitEthernet 0/4-5
+SW2(config-if-range) #spanning-tree guard loop
+
 !-------------------------------------------------------------
 !=========================================================================================
 !Rapid-PVST+ (802.1w) = one instance per VLAN, it could run 100 spanning-tree instances if an entreprise has 100 VLANs :: Each VLAN has its own separate Rapid STP instance
 
-!STP instance = a separate spanning-tree calculation that determines which switch ports should forward traffic and which should block it to prevent Layer 2 loops, redundant paths and broadcast storms; it's a logical spanning-tree process, not a physical switch, port or VLAN itself
+!STP instance = a separate spanning-tree calculation that determines which switch ports should forward traffic and which should block it to prevent \
+Layer 2 loops, redundant paths and broadcast storms; it's a logical spanning-tree process, not a physical switch, port or VLAN itself
  
 !STP calculation = determine the best loop-free paths between switches using bridge IDs and path costs toward the root bridge
  
 !Bridge ID (BID) = a unique identifier for a switch in STP, made from its priority + MAC address
 !!STP compares Bridge IDs to elect the root bridge == the switch with lowest Bridge ID
 
-!Path cost = a numerical value STP assigns to a network link based mainly on its bandwidth (the higher bandwidth link generally has the lower cost (1 Gbps link costs less than a 100 Mbps link) => STP prefers the path with the lowest total cost to reach the Root Bridge) 
+!Path cost = a numerical value STP assigns to a network link based mainly on its bandwidth (the higher bandwidth link generally has the lower cost\
+ (1 Gbps link costs less than a 100 Mbps link) => STP prefers the path with the lowest total cost to reach the Root Bridge) 
 
 !info:: STP's types:
 !!Traditional STP (802.1D) = typically one spanning tree for all VLANs
@@ -50,7 +85,8 @@ SW2(config)# spanning-tree vlan 10,15-16 root secondary
 !Summary:
 !STP prevents layer 2 loops when redundant paths exist between switches
 !switches elect one root bridge based on the lowest Bridge ID
-!if the root bridge fails, the remaining switches elect a new root bridge based on the lowest Bridge ID (Bridge IDs are advertised through BPDU messages), unless explicitly setting their own priority
+!if the root bridge fails, the remaining switches elect a new root bridge based on the lowest Bridge ID (Bridge IDs are advertised through BPDU messages),\
+ unless explicitly setting their own priority
 !STP blocks certain redundant links to prevent loops and can unblock them when needed
 
 !Reminder:: BPDU (Bridge Protocol Unit Data) payload:
@@ -60,7 +96,6 @@ SW2(config)# spanning-tree vlan 10,15-16 root secondary
 !configuring MSTP (Multiple Spanning Tree Protocol)
 
 !in case of large networks
-!apply the same on SW2
 SW1(config)# spanning-tree mode mst
 SW1(config)# spanning-tree mst configuration
 
@@ -77,12 +112,43 @@ SW1(config-mst)# exit
 
 !STP selects the root bridge using the lowest Bridge ID: priority first, then MAC address if priorities are equal
 
-!set the root bridge priority
+!set the root bridge priority (explicitely)
 SW1(config)# spanning-tree mst 1 priority 4096
 SW1(config)# spanning-tree mst 2 priority 4096
 
+!Root Guard on downstream-facing ports
+SW1(config)# interface range GigabitEthernet 0/0-1
+SW1(config-if-range) #spanning-tree guard root
+
+!assuming SW1 is connected to SW2 via g0/2-3 (primary link) and g0/4-5 redundant
+SW1(config)# interface range GigabitEthernet 0/4-5
+
+SW1(config-if-range) #spanning-tree guard root
+
+!Loop interface on appropriate redundant links
+SW1(config-if-range) #spanning-tree guard loop
+
+
 !**************************************
-!set the secondary root priority
+SW2(config)# spanning-tree mode mst
+SW2(config)# spanning-tree mst configuration
+
+!add the region name
+SW2(config-mst)# name ENTERPRISE-Region1
+
+!add the configuration version label
+SW2(config-mst)# revision 1
+
+!create the instances for the VLANs
+SW2(config-mst)# instance 1 vlan 10,15
+SW2(config-mst)# instance 2 vlan 16
+SW2(config-mst)# exit
+
+!assuming SW2 is connected to SW1 via g0/2-3 (primary link) and g0/4-5 redundant
+SW2(config)# interface range GigabitEthernet 0/4-5
+SW2(config-if-range) #spanning-tree guard loop
+
+!set the secondary root priority 
 SW2(config)# spanning-tree mst 1 priority 8192
 SW2(config)# spanning-tree mst 2 priority 8192
 
@@ -96,7 +162,8 @@ SW1# show spanning-tree blockedports
 !MSTP (802.1s) = a networking technology that groups multiple VLANs into fewer spanning-tree instances to reduce STP overhead:: multiple VLANs can share an instance
 !!e.g. VLANs 10, 15 and 16 can share one MST instance, which calculates loop-free paths for them together or adding 10 and 15 in one instance and 16 in another one
 
-!revision = a configuration version label that switches compare to identify their MST settings match, if two switches have the same label => they belong to the same MST region, otherwise, they belong to different regions
+!revision = a configuration version label that switches compare to identify their MST settings match, if two switches have the same label => they belong to the same MST region, \
+otherwise, they belong to different regions
 !!if we change the MST Vlan-to-instance mapping, we can increase the revision numbers and VLAN mappings
 !!switches in the same MST region must have matching region names, revision numbers and VLAN mappings
 
