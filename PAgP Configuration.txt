@@ -1,4 +1,4 @@
-Port Aggregation Protocol (PAgP) Cconfiguration
+Port Aggregation Protocol (PAgP) Configuration
 
 !send untagged port to Vlan 99 instead of the default Vlan1  
 SW1(config)# vlan 99
