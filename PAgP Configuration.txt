@@ -1,0 +1,93 @@
+Port Aggregation Protocol (PAgP) Cconfiguration
+
+!send untagged port to Vlan 99 instead of the default Vlan1  
+SW1(config)# vlan 99
+SW1(config-vlan)# name UNTAGGED
+SW1(config-vlan)# exit
+SW1(config-vlan)# vlan 999
+SW1(config-vlan)# name UNUSED
+SW1(config-vlan)# exit
+
+PAgP = cisco-properiety and dynamically negotiates EtherChannel by combning multiple physical links into one logical link
+SW1 = root
+SW1(config) #interface range G0/0-3
+
+!channel-group = add interface range g0/0-3 to group 1
+!1 = identify the EtherChannel group!
+!mode auto = enable PAgP in passive mode, waiting for the other sitch to initiate PAgP negotiation
+SW1(config-if-range) # channel-group 1 mode auto
+
+SW1(config) #interface port-channel 1
+SW1(config-if) #switchport mode trunk
+SW1(config-if) #switchport nonegotiate
+SW1(config-if) #switchport trunk allowed vlan 10,15-16
+SW1(config-if) #switchport trunk native vlan 99
+SW1(config-if) #spanning-tree guard root
+
+SW1(config-if) #no shutdown
+SW1(config-if) #exit
+
+!---------------------------------
+!packing unused switches ports
+SW1(config)# vlan 999
+SW1(config-vlan)# name UNUSED
+SW1(config-vlan)# exit
+
+SW1(config)# interface range GigabitEthernet 0/30-48
+SW1(config-if-range)# switchport mode access
+SW1(config-if-range)# switchport access vlan 999
+SW1(config-if-range)# shutdown
+SW1(config-if-range)# exit
+
+!-------------------------------------------
+!SW2 is assignins its physical interfaces to its EtherChannel group 1
+
+SW2(config) # interface range G0/0-3
+
+!desirable = actively send PAgP negotiation messages to the neighboring switch to establish the EtherChannel 
+!after grroupin the physical interfaces, the port channel 1 is automatically created
+SW2(config-if-range) # channel-group 1 mode desirable
+SW2(config-if) # exit
+
+SW2(config) #interface port-channel 1
+SW2(config-if) #switchport mode trunk
+SW2(config-if) #switchport nonegotiate
+SW2(config-if) #switchport trunk allowed vlan 10,15-16
+SW2(config-if) #switchport trunk native vlan 99
+SW2(config-if) #no shutdown
+SW2(config-if) #exit
+
+!---------------------------------------
+SW2(config)# vlan 99
+SW2(config-vlan)# name UNTAGGED
+SW2(config-vlan)# exit
+SW2(config)# vlan 999
+SW2(config-vlan)# name UNUSED
+SW2(config-vlan)# exit
+
+SW2(config)# interface range GigabitEthernet 0/30-48
+SW2(config-if-range)# switchport mode access
+SW2(config-if-range)# switchport access vlan 999
+SW2(config-if-range)# shutdown
+SW2(config-if-range)# exit
+
+--------------------------------------------
+Mode      | Behavior                       |
+--------------------------------------------
+auto      | waits for negotiation          |
+desirable | actively initiates negotiation |
+--------------------------------------------
+
+!Summary:
+----------------------------------------
+SW1       +  SW2       = Result        |
+----------------------------------------
+desirable | desirable  | works         |
+desirable | auto       | works         |
+auto      | desirable  | works         |
+auto      | auto       | does not work |
+----------------------------------------
+
+
+
+
