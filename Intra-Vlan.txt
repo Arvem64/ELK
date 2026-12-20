@@ -1,0 +1,372 @@
+!Inter-Vlan communication
+
+!SW1 config
+
+!enable CDP globally 
+!Cisco Discovery Protocol (CDP) = discover directly connected Cisco devices (discover the very next switch or router port), sharing details like hostname, \
+IP address, hardware platform, IOS version and port IDs (can be configured on switches and routers) like SSDP (the entire local subnet/Wi-Fi)
+!enable CDP only on trusted infrastructure links = core to core/ core to access/ core to router/ access to access (enable if infrastructure link)/ IP phones \
+ and cisco access points  
+!disable CDP on untrusted end-device access ports = access to end devices/ Router WAN/ ISP interfaces (to prevent leaking internal information)
+SW1(config)# no cdp run
+
+SW1(config)# vlan 10
+SW1(config-vlan)# name INFRA-SERVERS
+SW1(config-vlan)# vlan 16
+SW1(config-vlan)# name CTRL-SERVERS
+SW1(config-vlan)# vlan 15
+SW1(config-vlan)# name CLIENTS-DEP
+SW1(config-vlan)# vlan 99
+SW1(config-vlan)# name NATIVE-UNTAGGED
+
+!packing unused switches ports
+SW1(config-vlan)# vlan 999
+SW1(config-vlan)# name UNUSED
+SW1(config-vlan)# exit
+
+!vtp mode off (on modern switches) = (local control) completely disables VTP (VLAN Trunking Protocol) - ignores incoming VTP frames and drop them instead of relaying across trunks
+!vtp mode transparent = (local control) ignores incoming VTP VLAN updates locally (No Sync/Revision: revision number is locked at 0, in order to prevent accidental \ 
+VLAN database overwrites), stores VLANs in running-config but relays VTP frames out trunk ports
+!!local control: VLANs are created, modified and stored locally in running-config rather than vlan.dat (VTP DataBase)
+!!!vtp mode server/client = (legacy) centralizes VLAN propagation (VTP Server: creating and deleting VLANs and broadcasting the updates through trunk ports/ VTP Client: \
+ automatically receive the update and add/remove those exact VLANs as long as the VTP Management Domain e.g. "COPR-NET" (if not included, it's obtained from the 1st VTP or\
+ CDP advertising frame) and the password are the same:: SW1(config)# vtp domain CORP-NET// vtp version 3// vtp mode server (set "client" on the other side)// \
+ vtp password PASSWORD1231! hidden) => avoid 
+SW1(config)# vtp mode off
+
+SW1(config)# interface range GigabitEthernet 0/1-10
+SW1(config-if-range)# description INFRA-SERVERS
+SW1(config-if-range)# switchport mode access
+
+!DTP (dynamic trunking protocol) = a protocol that automatically determines whether a switch port becomes an access port or a trunk link
+!switches send DTP frames every 30sec to advertise their status and negotiate with the device on the other end of the cable
+!disable DTP to prevent VLAN Hopping (an attacker sends traffic from one VLAN into another without going through a router and forms a trunk)
+!local port mode + remote port mode = resulting link state  
+!!dynamic auto + dynamic auto = access (waits passively, neither side initiates)
+!!dynamic auto + dynamic desirable = trunk
+!!dynamic desirable + dynamic desirable = trunk
+!!trunk + dynamic auto/desirable = trunk
+!!access + any mode = access
+!!access + trunk = mismatch (fix one side)
+SW1(config-if-range)# switchport nonegotiate
+
+SW1(config-if-range)# switchport access vlan 10
+
+!with portfast = the switch port forwards traffic almost immediately, without waiting through the usual STP (802.1D) discarding (not learning MAC addresses or forwarding \
+traffic but still processing STP BPDU packets) and learning (learning MAC addresses but still not forwarding traffic) stages
+!without portfast = the port may wait through the traditional STP stages before forwarding
+SW1(config-if-range)# spanning-tree portfast
+
+!disable the port if it receives a bpdu (bridge protocol data unit) packet
+!it protects the network if an unauthorized switch is connected to a port intended for an end device (an access port, in this case G0/1) => the port goes into "err-disabled" state
+!bpdu received on a normal switch-to-switch link
+!portfast and BPDU Guard are only for edge ports connected to end devices (access ports and not normal switch-to-switch trunk ports, which at this level, still receive BPDU packets)
+BPDU Guard: don't allow sitches on protected end-devices ports
+SW1(config-if-range)# spanning-tree bpduguard enable
+
+!prevent a client from using an IP address that is not authorized by its DHCP Snooping binding
+!it checks the IP/MAC binding using the DHCP Snooping database
+!should only be configured on access ports
+SW1(config-if-range)# ip verify source
+ 
+SW1(config-if-range)# no shutdown
+SW1(config-if-range)# exit
+
+SW1(config)# interface range GigabitEthernet 0/11-25
+SW1(config-if-range)# description CLIENTS-DEP
+SW1(config-if-range)# switchport mode access
+SW1(config-if-range)# switchport nonegotiate
+SW1(config-if-range)# switchport access vlan 15
+SW1(config-if-range)# spanning-tree portfast
+SW1(config-if-range)# spanning-tree bpduguard enable
+SW1(config-if-range)# ip verify source
+SW1(config-if-range)# no shutdown
+SW1(config-if-range)# exit
+
+SW1(config)# interface range GigabitEthernet 0/26-32
+SW1(config-if-range)# description CTRL-SERVERS
+SW1(config-if-range)# switchport mode access 
+SW1(config-if-range)# switchport nonegotiate
+SW1(config-if-range)# switchport access vlan 16
+SW1(config-if-range)# spanning-tree portfast
+SW1(config-if-range)# spanning-tree bpduguard enable
+SW1(config-if-range)# ip verify source
+SW1(config-if-range)# no shutdown
+SW1(config-if-range)# exit
+
+!-------------------------------------------
+!SW1 Uplink to Core SW-CORE1
+
+!SW1 connects to SW-CORE1 through range g0/33-34
+
+!configure EtherChannel (Port-channel)
+SW1(config)# interface range GigabitEthernet 0/33-34
+SW1(config-if)# description LACP-LINKS-SW1-TO-SW-CORE1
+SW1(config-if)# switchport mode trunk 
+
+SW1(config-if)# switchport nonegotiate
+
+!send untagged packets (No 802.1Q tag) to VLAN 99 instead of the default VLAN 1
+SW1(config-if)# switchport trunk native vlan 99
+
+!only allow VLANS 10,15,16 to cross through the trunk
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+
+!two physical cables operate as one logical link
+!Logical Aggregation Control Protocol (LACP) = negotiate whether multiple physical Ethernet links can be combine into one logical link (EtherChannel)
+!the channel-group number must match on both switches for each corresponding EtherChannel
+!channel-group = assign the physical interfaces to a group 
+!Port-channel1 = the logical interface created for that bundle
+!mode active = enable LACP negotiation
+!mode passive = wait for negotiation
+!!recommended:: active (SW1) + active (SW2) = works 
+!!active (SW1) + passive (SW2) = works
+!!passive (SW1) + passive (SW2) = does not work
+SW1(config-if)# channel-group 1 mode active
+
+!set the interface's priority = lower wins
+!2 active links UP, if one goes down the nearest value  
+SW1(config-if)# lacp port-priority 100
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+SW1(config)# interface GigabitEthernet 0/35-36
+SW1(config-if)# description LACP-LINKS-SW1-TO-SW-CORE1
+SW1(config-if)# switchport mode trunk 
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# switchport trunk native vlan 99
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# channel-group 2 mode active
+
+!standby link (priority is set to keep the order)  
+SW1(config-if)# lacp port-priority 101
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!SW1-TO-SW-CORE2
+SW1(config)# interface GigabitEthernet 0/37-38
+SW1(config-if)# description LACP-LINKS-SW1-TO-SW-CORE2
+SW1(config-if)# switchport mode trunk 
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# channel-group 3 mode active
+SW1(config-if)# lacp port-priority 200
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+SW1(config)# interface GigabitEthernet 0/39-40
+SW1(config-if)# description LACP-LINKS-SW1-TO-SW-CORE2
+SW1(config-if)# switchport mode trunk 
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# channel-group 4 mode active
+SW1(config-if)# lacp port-priority 201
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!configure Port-channel1
+SW1(config)# interface Port-channel1
+SW1(config-if)# description ETHERCHANNEL-SW1-TO-SW-CORE1
+SW1(config-if)# switchport mode trunk
+
+!the logical ports automatically push the setting down to all physical member ports
+!it's also safe to match it on the physical interfaces, in order to ensure consistent behavior in case of a port ever leaves the bundle
+SW1(config-if)# switchport nonegotiate
+
+!4-link bundle & max-bundle = 2 ==> 2 active + 2 standby links
+!limit an LACP etherchannel to max of 2 active physical interfaces at a time to carry traffic in the bundle 
+!extra links stay ready as hot standbys and take over automatically if an active link fails
+SW1(config-if)# lacp max-bundle 2
+
+!keep the Port-Channel UP, as long as at least 2 member ports are actively bundled (P)
+!shut the Port-Channel DOWN, if 3 or more ports fail, which is less than min-links 2 
+SW1(config-if)# port-channel min-links 2
+
+SW1(config-if)# switchport trunk native vlan 99
+SW1(config-if)# switchport trunk allowed vlan 10,15,16,20,22,23
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!configure Port-channel2
+SW1(config)# interface Port-channel2
+SW1(config-if)# description ETHERCHANNEL-SW1-TO-SW-CORE1
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# lacp max-bundle 2
+SW1(config-if)# port-channel min-links 2
+SW1(config-if)# switchport trunk native vlan 99
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!configure Port-channel3
+SW1(config)# interface Port-channel3
+SW1(config-if)# description ETHERCHANNEL-SW1-TO-SW-CORE2
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# lacp max-bundle 2
+SW1(config-if)# port-channel min-links 2
+SW1(config-if)# switchport trunk native vlan 99
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!configure Port-channel4
+SW1(config)# interface Port-channel4
+SW1(config-if)# description ETHERCHANNEL-SW1-TO-SW-CORE2
+SW1(config-if)# switchport mode trunk
+SW1(config-if)# switchport nonegotiate
+SW1(config-if)# lacp max-bundle 2
+SW1(config-if)# port-channel min-links 2
+SW1(config-if)# switchport trunk native vlan 99
+SW1(config-if)# switchport trunk allowed vlan 10,15,16
+SW1(config-if)# no shutdown
+SW1(config-if)# exit
+
+!------------------------------
+!SW-CORE1 config
+
+!enable CDP globally 
+SW-CORE1(config)# cdp run
+SW-CORE1(config)# vlan 999
+SW-CORE1(config-vlan)# name UNUSED
+SW-CORE1(config)# vlan 99
+SW-CORE1(config-vlan)# name NATIVE-UNTAGGED
+SW-CORE1(config-vlan)# exit
+
+!-------------------------------------------
+!-------------------------------------------
+!configuring SW2
+
+!VLANs 10,15,16 extension 
+SW2(config)# vlan 10
+SW2(config-vlan)# name INFRA-SERVERS
+SW2(config-vlan)# vlan 16
+SW2(config-vlan)# name CTRL-SERVERS
+SW2(config-vlan)# vlan 15
+SW2(config-vlan)# name CLIENTS-DEP
+SW2(config-vlan)# vlan 99
+SW2(config-vlan)# name NATIVE-UNUSED
+SW2(config-vlan)# vlan 999
+SW2(config-vlan)# name UNUSED
+SW2(config-vlan)# exit
+
+SW2(config)# vtp mode off
+
+!SW2 Uplink to Core SW-CORE2
+
+!SW2 connects to SW-CORE1 through range g0/33-34
+
+!configure EtherChannel (Port-channel)
+SW2(config)# interface range GigabitEthernet 0/33-34
+SW2(config-if)# description LACP-LINKS-SW2-TO-SW-CORE2
+SW2config-if)# switchport mode trunk 
+SW2(config-if)# switchport nonegotiate
+SW2(config-if)# switchport trunk native vlan 99
+SW2(config-if)# switchport trunk allowed vlan 10,15,16
+SW2(config-if)# channel-group 1 mode active
+SW2(config--if)# lacp port-priority 100
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+SW2(config-)# interface GigabitEthernet 0/35-36
+SW2(config--if)# description LACP-LINKS-SW2-TO-SW-CORE2
+SW2(config--if)# switchport mode trunk 
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# switchport trunk native vlan 99
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# channel-group 2 mode active
+SW2(config--if)# lacp port-priority 101
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!SW2-TO-SW-CORE1
+SW2(config-)# interface GigabitEthernet 0/37-38
+SW2(config--if)# description LACP-LINKS-SW2-TO-SW-CORE1
+SW2(config--if)# switchport mode trunk 
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# channel-group 3 mode active
+SW2(config--if)# lacp port-priority 200
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+SW2(config-)# interface GigabitEthernet 0/39-40
+SW2(config--if)# description LACP-LINKS-SW2-TO-SW-CORE1
+SW2(config--if)# switchport mode trunk 
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# channel-group 4 mode active
+SW2(config--if)# lacp port-priority 201
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!configure Port-channel1
+SW2(config-)# interface Port-channel1
+SW2(config--if)# description ETHERCHANNEL-SW2-TO-SW-CORE2
+SW2(config--if)# switchport mode trunk
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# lacp max-bundle 2
+SW2(config--if)# port-channel min-links 2
+SW2(config--if)# switchport trunk native vlan 99
+SW2(config--if)# switchport trunk allowed vlan 10,15,16,20,22,23
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!configure Port-channel2
+SW2(config-)# interface Port-channel2
+SW2(config--if)# description ETHERCHANNEL-SW2-TO-SW-CORE2
+SW2(config--if)# switchport mode trunk
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# lacp max-bundle 2
+SW2(config--if)# port-channel min-links 2
+SW2(config--if)# switchport trunk native vlan 99
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!configure Port-channel3
+SW2(config-)# interface Port-channel3
+SW2(config--if)# description ETHERCHANNEL-SW2-TO-SW-CORE1
+SW2(config--if)# switchport mode trunk
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# lacp max-bundle 2
+SW2(config--if)# port-channel min-links 2
+SW2(config--if)# switchport trunk native vlan 99
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!configure Port-channel4
+SW2(config-)# interface Port-channel4
+SW2(config--if)# description ETHERCHANNEL-SW2-TO-SW-CORE1
+SW2(config--if)# switchport mode trunk
+SW2(config--if)# switchport nonegotiate
+SW2(config--if)# lacp max-bundle 2
+SW2(config--if)# port-channel min-links 2
+SW2(config--if)# switchport trunk native vlan 99
+SW2(config--if)# switchport trunk allowed vlan 10,15,16
+SW2(config--if)# no shutdown
+SW2(config--if)# exit
+
+!-------------------------------------------
+!SW-CORE2 config
+
+!enable CDP globally 
+SW-CORE2(config)# cdp run
+SW-CORE2(config)# vlan 999
+SW-CORE2(config-vlan)# name UNUSED
+SW-CORE2(config)# vlan 99
+SW-CORE2(config-vlan)# name NATIVE-UNTAGGED
+SW-CORE2(config-vlan)# exit
+
+!--------------------------------------------
+!--------------------------------------------
+!Summary:
+-------------------------------------------
+Mode     | Behavior                       |
+-------------------------------------------
+active   | actively initiates negotiation |
+passive  | waits for negotiation          |
+-------------------------------------------
+
