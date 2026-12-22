@@ -130,16 +130,20 @@ output.logstash:
     ssl.enabled: true
 	
 	#scopy the Elastic CA's cert to the client machine
-    ssl.certificate_authorities: ["/etc/pki/tls/certs/elastic-ca/ca.crt"]
+    ssl.certificate_authorities: ["/etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA-cert.crt"]
 	
    #generate Filebeat's cert with SAN = hostname'client 
    #opional: use in case of Logstash requires mutual TLS (client auth) => only check the CA's signature, if it's a trusted CA
-   #sudo chmod 640 /etc/pki/tls/certs/filebeat/filebeat-cert.crt
-   #sudo chmod 700 /etc/pki/tls/private/filebeat/filebeat-key.key   
-   ssl.certificate: "/etc/pki/tls/certs/filebeat/filebeat-cert.crt"
-   ssl.key: "/etc/pki/tls/private/filebeat/filebeat-key.key"   
+   #sudo chmod 640 /etc/pki/tls/certs/filebeat/clt1_node1-fb.crt
+   #sudo chmod 700 /etc/pki/tls/private/filebeat/clt1_node1-fb.key   
+   #Filebeat collects DNS.1 = clt1_node1's logs
+   ssl.certificate: "/etc/pki/tls/certs/filebeat/clt1_node1-fb.crt"
+   ssl.key: "/etc/pki/tls/private/filebeat/clt1_node1-fb.key"   
 
-#-----------------------------------------------------------
+#Info:
+#for uniformity, use the same trusted CA certificate across the entire deployment 
+
+#-----------------------------------------------------------------------------------
 #Bash
 
 #add hostname resolution entries to /etc/hosts/ 
@@ -160,6 +164,7 @@ sudo openssl s_client -connect elk-srv:5044 -CAfile /etc/pki/tls/certs/elastic-c
 -cert /etc/pki/tls/certs/filebeat/filebeat-cert.crt \
 -key  /etc/pki/tls/private/filebeat/filebeat-key.key \
 -verify_return_error
+ 
 #===================================================================================
 #-----------------------------------------------------------------------------------------------------------------------------
 #-----------------------------------------------------------------------------------------------------------------------------
@@ -185,9 +190,9 @@ output.elasticsearch:
       #ssl.certificate_authorities:
         - "/etc/filebeat/certs/http_ca.crt"
 
-      #or using the CA cert:
+      #alternative: use the generated CA cert:
       ssl.certificate_authorities:
-        - "/etc/pki/tls/certs/elastic-ca/ca.crt"
+        - "/etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA-cert.crt"
 
 #==========================================================================
 ##Bash
@@ -198,6 +203,8 @@ output.elasticsearch:
 
 #check http_ca cert's content
 #sudo openssl x509 -in /etc/elasticsearch/certs/http_ca.crt -noout -subject -issuer -dates -fingerprint -sha256
+#sudo openssl x509 -in /etc/elasticsearch/certs/Internal_Elastic-CA.crt -noout -subject -issuer -dates -fingerprint -sha256
+
 #==========================================================================
 
 systemctl enable --now filebeat
@@ -263,9 +270,10 @@ elasticsearch.hosts: ["https://localhost:9200"]
 #chmod chmod 640 /etc/elasticsearch/certs/http_ca.crt
 #sudo ln -s /etc/elasticsearch/certs/http_ca.crt /etc/kibana/certs/
 #kibana uses this CA to verify the elasticsearch's identity 
-#or use /etc/pki/tls/certs/elastic-ca 
+#or use /etc/pki/tls/certs/Internal_Elastic-CA
+#elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/http_ca.crt"]
 
-elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/http_ca.crt"]
+elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/Internal_Elastic-CA.crt"]
 
 #kibana sends its credentials to elasticsearch over TLS instead of presenting a client certificate
 #"kibana_system" account is intended for kibana's internal communication with elasticsearch, it should not be used by human users to log into kibana interface (it's the elasticsearch built-in user)
@@ -301,6 +309,7 @@ sudo /usr/share/kibana/bin/kibana-keystore add elasticsearch.password
 #show the http_ca cert's content in a readable human text and skipping the encoded part
 #sudo openssl x509 -in /etc/kibana/http_ca.cert -text -noout
 
+#sudo openssl x509 -in /etc/kibana/Internal_Elastic-CA.cert -text -noout
 ------------------------------------------------------------
 ###useful commands to run before setting permissions:
 
@@ -342,8 +351,8 @@ sudo /usr/share/kibana/bin/kibana-keystore add elasticsearch.password
 server.ssl.enabled:true
 
 #use the http_ca or a self-signed cert
-#alternative:: create another certificate "Issuer and Subject = Elastic-Internal_CA"  
-elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/http_ca.crt"]
+#alternative:: create another certificate "Issuer and Subject = Internal_Elastic-CA"  
+elasticsearch.ssl_certificateAuthorities: ["/etc/kibana/certs/Internal_Elastic-CA.crt"]
 
 #elasticsearch.ssl.certificate: /etc/kibana/certs/kibana_elasticseach.crt
 #elasticsearch.ssl.key: /etc/kibana/certs/kibana_elasticseach.key
@@ -439,7 +448,7 @@ http {
      ssl_certificate_key /etc/nginx/certs/nginx_identity.key;
         
      #===============================================================================
-     ###in case of using: generation RSA Keys method
+     ###in case of using: generation the generated RSA Keys
 
      #recommended: passphrase stored in plaintext in the tmpfs file, to decrypt the encrypted private key:
      ssl_password_file /run/credentials/nginx.service/nginx_tls_passphrase;
@@ -453,7 +462,7 @@ http {
      ssl_protocols TLSv1.2 TLSv1.3;
      
      #===============================================================================     
-     #in case of using: generation EC Keys method 
+     #in case of using: generation EC Keys 
 
      ##ssl_ech_curve: which elliptic curves are allowed for the ECDHE during the TLS handshake, by default = auto
      ##Explicitly instruct nginx to prioritize X25519 key exchange loops
@@ -641,8 +650,8 @@ input {
 		ssl_client_authentication => "required"
 
         #CA cert /etc/elasticsearch/certs/http_ca.crt
-        #or use /etc/pki/tls/certs/elastic-ca
-		ssl_certificate_authorities => ["/etc/pki/tls/certs/elastic-ca/ca.crt"]
+        #or use /etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA
+		ssl_certificate_authorities => ["/etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA.crt"]
     }
 
 }
