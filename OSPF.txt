@@ -1,0 +1,118 @@
+Open Shortest Path First (OSPF)
+
+OSPF (Link-State Protocol) = dynamic routing protocol where routers exchange link-state information to build a map of the network topology (LSDB)
+SPF Algorithm (Dijkstra)= calculate the shortest path to each destination based on the lowest cumulative interface cost
+Path A = cost 10+20 = 30 => best route /default cisco OSPF route cost = reference bandwidth / interface bandwidth
+path B = cost 10+50 = 60
+OSPF Areas = divide a large OSPF network into smaller logical sections to improve scalability and reduce routing overhead \
+(Area 0 is the backbone area connecting all other areas)
+Router-id = unique 32-bit identifier used to identify an OSPF router
+Neighbor = another OSPF router discovered through Hello packet 
+Adjacency = Relationship between OSPF routers that exchnage LSDB information
+Link-State Adevertisment (LSA) = a packet of information that an OSPF router generates and floods to other routers to describes its links \
+network connections and routing information (it carries link-state information)
+LSDB = database containing link-state information about the OSPF area
+Link-state Update (LSU) = carry one or more LSAs between OSPF routers 
+Hello packets = discover and maintain relatioships with OSPF neighbors
+Cost = routing metric used by OSPF ro select the best path
+ABR = area border router, connects mulitple OSPF areas
+ASBR = Autonoumous System Boundary Router, redistributes routes from external routing domains into OSPF
+OSPF suppoets multiple areas (Area 0-4294967295)
+Area 0 (backbone) = central to interconnecting all other areas
+OSPF priority = used to elect Designated Router(DR) and Backup Designated Router (BDR) on multiaccess networks e.g. ethernet
+highest prio = DR
+second-highest prio = BDR
+default prio = 1 (if prio ties, heighest router ID wins) /range = 0-255
+priority 0 makes the router ineligible for DR/BDR election 
+
+Transport over IP
+Multicast addresses = 224.0.0.5 == all OSPF routers //224.0.0.6 == all OSPF DRs and BDRs
+Designated Router (DR) = central router that manages LSA exchange between routers on the network segment
+Backup Designated (Router) = backup for the DR, takes over if the DR fails
+DROTHER = any OSPF router that is neither DR nor BDR, exchanges LSAs with the DR and BDR
+
+!set prio 
+Router1(config) #interface g0/0/0
+Router1(config-if) #ip address 10.0.12.1 255.255.255.252
+Router1(config-if) #ip ospf priority 100
+Router1(config-if) #no shutdown
+Router1(config-if) #interface g0/0/1
+Router1(config-if) #ip address 192.168.0.1 255.255.255.0
+Router1(config-if) #passive-interface g0/0/1
+Router1(config-if) #no shutdown
+Router1(config-if) #interface loopback 0
+Router1(config-if) #ip address 10.255.255.1 255.255.255.255
+Router1(config-if) #passive-interface loopback 0
+Router1(config-if) #exit
+
+Router2(config) #interface g0/0/0
+Router2(config-if) #ip address 10.0.12.2 255.255.255.252
+Router2(config-if) #ip ospf priority 101
+Router2(config-if) #no shutdown
+Router2(config-if) #interface g0/0/1
+Router2(config-if) #ip address 192.168.1.1 255.255.255.0
+Router2(config-if) #no shutdown
+Router2(config-if) #interface g0/0/2
+Router2(config-if) #ip address 10.0.23.1 255.255.255.252
+Router2(config-if) #ip ospf priority 102
+Router2(config-if) #no shutdown
+Router2(config-if) #interface loopback 0
+Router2(config-if) #ip address 10.255.255.2 255.255.255.255
+Router2(config-if) #passive-interface loopback 0
+Router2(config-if) #exit
+
+Router3(config) #interface g0/0/0
+Router3(config-if) #ip address 10.0.23.2 255.255.255.252
+Router3(config-if) #ip ospf priority 103
+Router3(config-if) #no shutdown
+Router3(config-if) #interface g0/0/1
+Router3(config-if) #ip address 192.168.2.1 255.255.255.0
+Router3(config-if) #no shutdown
+Router3(config-if) #interface loopback 0
+Router3(config-if) #ip address 10.255.255.3 255.255.255.255
+Router3(config-if) #exit
+
+
+!Router1 OSPF Configuration
+
+Router1(config) # router ospf 1
+Router1(config-router) #router-id 1.1.1.1
+Router1(config-router) #network 10.0.12.0 0.0.0.3 area 0
+Router1(config-router) #network 192.168.0.0 0.0.0.255 area 0
+Router1(config-router) #passive-interface g0/0/1
+Router1(config-router) #network 10.255.255.1 0.0.0.0 area 0
+Router1(config-router) #passive-interface loopback 0
+
+
+!Router2 OSPF Configuration
+Router2(config) # router ospf 1
+Router2(config-router) #router-id 2.2.2.2
+
+!mae all intefaces passive by default, then enable OSPF only
+Router2(config-router) #passive-interface default
+Router2(config-router) #network 10.0.12.0 0.0.0.3 area 0
+Router2(config-router) #no passive-interface g0/0/0
+Router2(config-router) #network 10.0.23.0 0.0.0.3 area 0
+Router2(config-router) #no passive-interface g0/0/2
+
+Router2(config-router) #network 192.168.1.0 0.0.0.255 area 0
+Router2(config-router) #network 10.255.255.2 0.0.0.0 area 0
+
+!Router3 OSPF Configuration
+Router3(config) # router ospf 1
+Router3(config-router) #router-id 3.3.3.3
+Router3(config-router) #network 10.0.23.0 0.0.0.3 area 0
+Router3(config-router) #network 192.168.2.0 0.0.0.255 area 0
+Router3(config-router) #passive-interface g0/0/1
+Router3(config-router) #network 10.255.255.3 0.0.0.0 area 0
+Router3(config-router) #passive-interface loopback 0
+
+!verification
+Router1 #show ip ospf
+Router1 #show ip ospf neighbor
+Router1 #show ip route ospf 
+Router1 #show ip ospf interface loopback 0
+Router1 #show ip ospf interface brief
+Router1 #show ip ospf database 
+
+
