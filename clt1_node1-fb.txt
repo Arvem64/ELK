@@ -1,4 +1,4 @@
-#clientAuth working's principle 
+#clientAuth working principle 
 ##ELK server requires certificate-based client auth
 ###Filebeat client uses a client cert + private key to authenticate to Logstash over TLS
 ###Logstash validates that certificate against its trusted CA 
