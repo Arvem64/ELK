@@ -141,7 +141,7 @@ output.logstash:
    ssl.key: "/etc/pki/tls/private/filebeat/clt1_node1-fb.key"   
 
 #Info:
-#for uniformity, use the same trusted CA certificate across the entire deployment 
+#for uniformity, use the same trusted CA certificate and algorithm across the entire deployment 
 
 #-----------------------------------------------------------------------------------
 #Bash
@@ -448,7 +448,7 @@ http {
      ssl_certificate_key /etc/nginx/certs/nginx_identity.key;
         
      #===============================================================================
-     ###in case of using: generation the generated RSA Keys
+     ###in case of using: generation the generated RSA Keys or encrypting the private key despite the selected algorithm
 
      #recommended: passphrase stored in plaintext in the tmpfs file, to decrypt the encrypted private key:
      ssl_password_file /run/credentials/nginx.service/nginx_tls_passphrase;
@@ -634,8 +634,6 @@ server {
 #conf.d = logstash pipeline files
 
 vi /etc/logstash/conf.d/logstash.conf
-
-input {
    
 input {
    
@@ -652,11 +650,32 @@ input {
         #CA cert /etc/elasticsearch/certs/http_ca.crt
         #or use /etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA
 		ssl_certificate_authorities => ["/etc/pki/tls/certs/elastic-ca/Internal_Elastic-CA.crt"]
+		
+		#useful for air-gapped environment
+		file {
+          path => ["/home/elksrv/zbx_problems_export.csv"]
+		  
+          start_position => "beginning"
+		  
+		  #reparsing the entire file every time logstash starts, use:  
+          #sincedb_path => "/dev/null"
+		  		  
+		  #logstash uses "sincedb" to remember the last reading position 
+		  ##comment sincedb_path => "/dev/null" and use "/var/lib/logstash/plugins/inputs/file/zabbix-sincedb"
+          #if "zabbix-sincedb" doesn't exist:
+          #sudo mkdir -p /var/lib/logstash/plugins/inputs/file/
+          #sudo chhown -R logstash:logstash /var/lib/logstash/plugins/inputs/file/
+		  #resuming reading from the previous position
+		  sincedb_path => "/var/lib/logstash/plugins/inputs/file/zabbix-sincedb"
+		  
+          tags => "Zabbix-logs"
+       }
+
     }
 
-}
         filter 
 		{
+		      #add tags on filebeat config
               if "Messages-logs" or "Secure-logs" or "Suricata-logs" or "Zabbix-logs" in [tags]
              {
                 mutate{
@@ -667,6 +686,8 @@ input {
                 { grok {
                     match => { "message" => "%{SYSLOGTIMESTAMP:syslog_timestamp} %{SYSLOGHOST:syslog_hostname} %{DATA:syslog_program}(?:\[%{POSINT:syslog_pid}\])?: %{GREEDYDATA:syslog_message}" }
                     }
+					
+					 #convert "time" field into logstash's @timestamp
                      date {
                         match => [ "syslog_timestamp", "MMM d HH:mm:ss", "MMM dd HH:mm:ss" ]
                        }
@@ -708,6 +729,8 @@ input {
                         target => "[http][user_agent]"
                        }
                     }
+					
+					#map config
                    if [src_ip]
                        { geoip {
                          source => "src_ip"
@@ -725,6 +748,11 @@ input {
                      { csv {
                       skip_empty_columns => true
                       separator => ","
+					  
+					  #if the CSV file contains header row with field names
+					  #autodetect_column_names => true
+					  
+					  #assign CSV values to field names
                       columns => ["Severity", "Time", "Recovery time", "Status", "Host", "Problem", "Duration", "Ack", "Actions"]
                      }
                       date {
@@ -1308,3 +1336,4 @@ https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_ecdh_curve
 https://blog.nginx.org/blog/encrypted-client-hello-comes-to-nginx
 https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html
 https://systemd.io/CREDENTIALS/
+https://medium.com/asecuritysite-when-bob-met-alice/whats-at-the-core-of-cybersecurity-on-the-internet-well-it-probably-includes-ecdh-5d86902754b9
