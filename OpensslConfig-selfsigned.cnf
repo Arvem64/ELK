@@ -1,0 +1,55 @@
+[ req ] 
+
+#comment this line, if EC is used when generating the private key
+#default_bits = 256
+
+prompt = no 
+default_md = sha256
+distinguished_name = dn
+req_extensions = v3_req
+
+[ dn ]
+C = US
+ST = California
+L = California
+O = Company
+OU = IT
+
+#the subject 
+CN = Internal.company.com
+
+[ v3_req ]
+subjectAltName = @alt_names
+
+#CA:true => CA certificate 
+#CA:false => client certificate 
+
+#self-signed certificate = Subject (who the cert belongs to)/Issuer (who issued and signed the cert): CN = Internal.company.com
+#CA signed client certificate = Subject: CN = clt1_node1 /Issuer: CN = Internal.company.com
+basicConstraints = critical, CA:false
+
+#keyUsage = specify what crytographic operations the cert's public key can be used for
+#critical = the cert validator must understand and enforce this extention, otherwise, it must reject the cert
+digitalSignature = allow the public key to verify digital signatures
+#keyEncipherment = encrypt key material for transport, traditionally in RSA-based TLS key exchange
+##skip keyEncipherment, since the EC prime256v1 (ECDSA) is used
+keyUsage = critical, digitalSignature
+
+#clientAuth = client proves its identity to the server = establishing certificate-based identity
+#serverAuth = server proves its identity to the client
+#extendedKeyUsage = serverAuth,clientAuth
+
+#Filebeat certificate => clientAuth
+#logstash certificate => serverAuth
+#Elasticsearch => serverAuth
+extendedKeyUsage = clientAuth
+
+#alt_names = specify hostnames and IPs
+#comment out the correspending line, based on the hostname or the IP
+[ alt_names ]
+DNS.1 = clt1_node1
+#DNS.2 = clt2_node1
+#DNS.3 = clt3_node1
+IP.1 = 172.16.1.10
+#IP.2 = 172.16.1.11
+#IP.3 = 172.16.1.12

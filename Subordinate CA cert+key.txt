@@ -1,0 +1,12 @@
+#CA signed cert + keys
+
+#generating EC private key (prime256v1)
+#genkey = generate EC keys through ecparam
+openssl ecparam -name prime256v1 -genkey -out clt1_node1-fb.key
+
+#generate CSR
+openssl req -new -x509 -key Internal_Elastic-CA-prkey.key -out Internal_Elastic-CA-cert.crt \
+-days 3650 -sha256 -config OpensslConfig-CA.cnf -extentions v3_ca
+
+#verify the generated cert
+openssl x509 -in Internal_Elastic-CA-cert.crt -noout -text -subject -issuer
