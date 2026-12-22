@@ -1,0 +1,41 @@
+Static Routes
+
+R1(config) #interface g0/0/0
+R1(config-if) #ip address 192.168.10.1 255.255.255.0
+R1(config-if) #so shutdown
+R1(config-if) #interface g1/0/0
+R1(config-if) #ip address 10.0.0.1 255.255.255.252
+R1(config-if) #no shutdown
+
+R2(config) #interface g0/0/0
+R2(config-if) #ip address 192.168.20.1 255.255.255.0
+R2(config-if) #so shutdown
+R2(config-if) #interface g1/0/0
+R2(config-if) #ip address 10.0.0.1 255.255.255.252
+R2(config-if) #no shutdown
+
+R1(config) #ip route 192.168.20.0 255.255.255.0 10.0.0.2
+
+R2(Config) #ip route 192.168.10.0 255.255.255.0 10.0.0.1
+
+R1 #show ip route
+R2 #show ip route
+
+Routes Administrative Distance
+-----------------------------------
+Route source         | Default AD
+-----------------------------------
+Connected            | 0
+Static               | 1
+EIGRP summary route  | 5
+eBGP                 | 20
+Internal EIGRP       | 90
+IGRP(legacy)         | 100
+OSPF                 | 110
+IS-IS                | 115
+RIP                  | 120
+External EIGRP       | 170
+iBGP                 | 200
+Unknown / unreachable| 255
+------------------------------------
+
