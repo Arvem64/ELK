@@ -1,0 +1,89 @@
+Port-based Network Access Control(802.1X)
+
+!aaa new model = enable (Authentication, Authorization and Accounting) framework
+!!aaa = control how authentication is performed
+!!aaa authentication = verifiy username/password
+!!!aaa authentication dot1x = specify authentication for 802.1X
+!!aaa authorization = permit access to an authorized Vlan
+!!aaa accounting = record login/session activity 
+switch(config) # aaa new-model
+
+!create a named RADIUS server 
+switch(config) # radius server RADIUS1
+
+!sepecify the server's IP and its UDP ports
+!other ports can be selected instead of the default ones
+!client sends authentication information to the switch using EAPOL
+!!EAPOL = Extensible Authentication Protocol over LAN 
+!!EAPOL = carry 802.1X authentication messages between the client(supplicant) and the switch (authenticator) 
+!!!client connects to the switch
+!!!client and switch exchange EAPOL messages
+!!!switch forwards the authentication information to the RADIUS server
+!!!RADIUS authenticates the client and responds to the switch
+!!!switch allows or denies netwok access
+!!EAP = auth framework used to verify a client identity, commonly with 802.1X
+!!RADIUS = carry auth messages between switch and RADIUS server 
+!auth-port = RADIUS1 authentication UDP port 1812/UDP = port the switch uses to send client authentication requests to the RADIUS server
+!acct-port = RADIUS1 accounting UDP port 1813/UDP = port the switch uses to send client session records (start, stop, duration, ...) to the RADIUS server
+switch(config-radius-server) # address ipv4 10.0.10.251 auth-port 1812 acct-port 1813
+
+!define the shared password between the server and the switch
+switch(config-radius-server) # key cisco123!
+switch(config-radius-server) # exit
+
+switch(config) # radius server RADIUS2
+switch(config-radius-server) # address ipv4 10.0.10.252 auth-port 1812 acct-port 1813
+switch(config-radius-server) # key cisco123!!
+switch(config-radius-server) # exit
+
+!create a logical radius server group
+switch(config) #aaa group server radius RADIUS-GROUP
+
+!add RADIUS1 and RADIUS2 to that group
+switch(config-sg-radius) #server name RADIUS1
+switch(config-sg-radius) #server name RADIUS2
+
+switch(config-sg-radius) #exit
+
+!create the fallback user
+switch(config) # username netadmin privilege 15 algorithm-type scrypt secret Cisco123!
+
+!configure the 802.1X auth method globally 
+!default (method-list name) = automatically apply 802.1X authentication unless another applicable method list is specified (default or specify a "NAMED-LIST" instead) 
+!default list contains == group RADIUS-GROUP => first authenticate the client yusing the RADIUS servers in this group
+!default ist contains == local, if RADIUS is unavailable, tty the switch's local username database
+!group RADIUS-GROUP (auth method) = specify all the radius servers for authentication
+!group RADIUS-GRROUP, then fall back to local username/password with privilege 15
+switch(config) #aaa authentication dot1x default group RADIUS-GROUP local
+
+!enable 802.1X auth globally 
+switch(config) #dot1x system-auth-control
+
+!configuring on access port 
+!client connected to G1/0/0
+switch(config) #interface G1/0/0
+
+switch(config-if) #switchport mode access
+
+!enable automatic port authentication
+!keep the port unauthorized until authentication succeeds
+switch(config-if) #authentication port-control auto
+
+!configure the switch as the 802.1X authenticator between the supplicant (client) and RADIUS server
+switch(config-if) #dot1x pae authenticator
+
+!optional = RADIUS Accounting
+!aaa accounting = enable accounting
+!dot1x = apply it to 802.1X sessions
+!default = default method list containing "start-start-stop and group RADIUS-GROUP"
+!start-stop = send session start and stop accounting records
+!group RADIUS-GROUP = send accounting records to the configured RADIUS group
+switch(config) #aaa accounting dot1x default start-stop group RADIUS-GROUP
+
+switch #show dot1x
+switch #show dot1x all
+switch #show dot1x interface G1/0/0
+switch #show dot1x all statistics
+Switch #show dot1x statistics interface G1/0/0
+switch #show authentication sessions
+
