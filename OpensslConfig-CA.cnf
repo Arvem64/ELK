@@ -24,7 +24,7 @@ CN = Internal_Elastic-CA
 #pathlen:0 = allow this CA issue end-entity cert(client/server certs), but not subordinate CA certificates, it receives its CA cert from another CA (usually Root CA =pathlen:1)
 basicConstraints = critical, CA:true, pathlen:0
 
-#keyCertSign = allow he CA to sign certificates
+#keyCertSign = allow the CA to sign certificates
 #cRLSign = allow the CA to sign Certificate Revocation lists
 keyUsage = critical, keyCertSign, cRLSign
 
