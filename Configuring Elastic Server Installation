@@ -321,7 +321,7 @@ sudo /usr/share/kibana/bin/kibana-keystore add elasticsearch.password
 ##!passwd DB not the cmd
 #getent passwd kibana
 
-#stdout: kibana:x:991:992:kibana server:/var/lib/kibana:/sbin/nlogin
+#stdout: kibana:x:991:992:kibana server:/var/lib/kibana:/sbin/nologin
 ###kibana = user name ==> local linux users information stored in /etc/passwd file
 ###x = user's password placeholder ==> passwords' hashes are stored in /etc/shadow file
 ###991 = UID
@@ -555,6 +555,19 @@ Configuration test:
 nginx -t
 systemctl restart nginx
 
+#---------------------------------------
+#Info: X25519MLEM768 working principle:
+
+#X25519MLEM768 creates 2 shared secrets (1 classic and 1 quantum-safe*) and hashes them together into AES sessions keys:
+#client sends X25519 public key + ML-KEM-768 public key
+#sever sends X25519 public key + a secret encrypted with the browser's ML-KEM-768 public key
+#both sides calculate: secret 1 = X25519 key exchange /secret 2 = decrypt the ML-KEM-768 secret with its corresponding private key  
+#final step: gluing secret 1 + secret 2 together and pass them through HKDF to generate 2 symmetric AES keys
+
+#quantum-safe* = is MLEM768, built math* that even a future quantum cannot solve
+#math* = code that hides secret inside a huge grid of numbers mixed with tiny "noise" errors \
+without the private key to filter out that noise => quantum computer only sees random static
+
 -------------------------------------------------------
 ######the configuration's type is LAN <=> nginx <=> kibana:
 
@@ -653,7 +666,7 @@ input {
 		
 		#useful for air-gapped environment
 		file {
-          path => ["/home/elksrv/zbx_problems_export.csv"]
+          path => ["/root/zbx-csv/zbx_problems_export.csv"]
 		  
           start_position => "beginning"
 		  
