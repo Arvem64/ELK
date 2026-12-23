@@ -467,10 +467,10 @@ http {
      ##ssl_ech_curve: which elliptic curves are allowed for the ECDHE during the TLS handshake, by default = auto
      ##Explicitly instruct nginx to prioritize X25519 key exchange loops
      ##if the browser doesn't support it, fallback to prime256v1
-     ##X25519MLKEM768: post-quantum hybrid ==  protects against "harvest now, decrypt later" attack
-     ##? tells nginx to ignore X25519LMLKEM, if the underlying nginx library doesn't support it rather than crashing (X25519LMLKEM = server must run openssl 3.5+)
+     ##X25519MLKEM768768: post-quantum hybrid ==  protects against "harvest now, decrypt later" attack
+     ##? tells nginx to ignore X25519MLKEM768, if the underlying nginx library doesn't support it rather than crashing (X25519MLKEM768 = server must run openssl 3.5+)
 
-     #ssl_ech_curve ?X25519MLKEM768:X25519:prime256v1;
+     #ssl_ech_curve ?X25519MLKEM768768:X25519:prime256v1;
 
      #recommended: set to auto => allow Openssl to provide its supported default groups 
      #ssl_ecdh_curve auto
