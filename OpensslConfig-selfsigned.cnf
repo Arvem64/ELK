@@ -24,8 +24,8 @@ subjectAltName = @alt_names
 #CA:true => CA certificate 
 #CA:false => client certificate 
 
-#self-signed certificate = Subject (who the cert belongs to)/Issuer (who issued and signed the cert): CN = Internal.company.com
-#CA signed client certificate = Subject: CN = clt1_node1 /Issuer: CN = Internal.company.com
+#self-signed certificate = Subject (who the cert belongs to)/Issuer (who issued and signed the cert): CN = Internal_Elastic-CA
+#CA signed client certificate = Subject: CN = clt1_node1
 basicConstraints = critical, CA:false
 
 #keyUsage = specify what crytographic operations the cert's public key can be used for

@@ -15,7 +15,7 @@ L = California
 O = Company
 OU = IT
 
-#the Issuer
+#the Subject
 CN = Internal_Elastic-CA
 
 [ v3_ca]
