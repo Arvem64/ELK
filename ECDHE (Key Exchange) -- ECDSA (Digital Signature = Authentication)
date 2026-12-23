@@ -76,8 +76,8 @@ signatures-- using those handshake keys.
 To calculate the OpenSSL session keys:
 
 #generate the raw 256-bit private key
-openssl genkey -algorithm x25519 -out browser_private_key.pem
-openssl genkey -algorithm x25519 -out server_private_key.pem
+openssl genpkey -algorithm x25519 -out browser_private_key.pem
+openssl genpkey -algorithm x25519 -out server_private_key.pem
 
 #extract and calculate the public key from those private keys to send over the network
 openssl pkey -in browser_private_key.pem -pubout -out browser_public.pem
@@ -185,12 +185,8 @@ openssl x509 -in nginx_identity_ed25519.crt -text -noout
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
-Old TLS 1.2 : The browser randomly generates the pre-master key from which we derive tge master key, encrypts it with the website's RSA Public Key and sends it after. The handshake keys are created after \
+Old TLS 1.2 : The browser randomly generates the pre-master key from which we derive the master key, encrypts it with the website's RSA Public Key and sends it after. The handshake keys are created after \
 sending that encrypted package ((Static RSA) No plaintext ECDHE exchange).
-
-#Summary:
-##RSA key exchange: client generates a premaster secret and encrypts it using the server's RSA public key
-##ECDHE (P-256): client and server exchange ephemeral EC public keys and independently compute the same shared secret  
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
