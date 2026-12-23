@@ -1,0 +1,39 @@
+#DHCP Server on RHEL 10:
+
+sudo dnf install kea
+
+#adding new subnets in the config file
+vi /etc/kea/kea-dhcpipv4.conf
+
+{
+   "Dhcp4": {
+      "interfaces-config": {
+         "interfaces": ["ens160"]
+        },
+
+      "subnet4": [
+            {
+             "subnet": "10.0.10.0/24",
+             "pools": [{"pool": "10.0.10.10 - 10.0.10.20"}, {"pool": "10.0.10.30 - 10.0.10.40"}],
+             "option-data": [{"name": "routers", "data": "10.0.10.1"}]
+            },
+             { 
+             "subnet": "10.0.15.0/24",
+             "pools": [{"pool": "10.0.15.10 - 10.0.15.110"}],
+             "option-data": [{"name": "routers", "data": "10.0.15.1"}]
+            }, 
+             {
+             "subnet": "10.0.16.0/24",
+             "pools": [{"pool": "10.0.16.10 - 10.0.16.110"}],
+             "option-data": [{"name": "routers", "data": "10.0.16.1"}]
+            }
+         ]
+     }
+}
+
+#validate before restarting
+
+sudo kea-dhcp4 -t /etc/kea/kea-dhcp4.conf
+
+sudo systemctl restart kea-dhcp4
+sudo systemctl status kea-dhcp4
