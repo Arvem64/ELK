@@ -504,8 +504,12 @@ http {
          #proxy_ssl_name 127.0.0.1;
          
          #do not send SNI hostname during the TLS handshake (Kibana only checks the SANs)
-         proxy_ssl_server_name off;
+         #proxy_ssl_server_name off;
          
+		 #SNI tells the receiving server (Kibana) which hostname the client wants to connect to
+		 #since Nginx has Encrypted Client Hello (ECH), we could send the SNI in the TLS ClientHello:
+		 proxy_ssl_server_name on;
+
      	 #enable nginx to verify the cert presented by Kibana:
          proxy_ssl_verify on;
     
@@ -563,7 +567,7 @@ systemctl restart nginx
 
 #X25519MLKEM768 creates 2 shared secrets (1 classic and 1 quantum-safe*) and hashes them together into AES sessions keys:
 #client sends X25519 public key + ML-KEM-768 public key
-#server sends X25519 public key + a secret encrypted with the browser's ML-KEM-768 public key
+#server sends X25519 public key + a secret encrypted (encapsulated by) with the browser's ML-KEM-768 public key
 #both sides calculate: secret 1 = X25519 key exchange /secret 2 = decrypt the ML-KEM-768 secret with its corresponding private key  
 #final step: gluing secret 1 + secret 2 together and pass them through HKDF to generate 2 symmetric AES keys
 
