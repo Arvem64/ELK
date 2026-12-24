@@ -1,0 +1,59 @@
+Port Security Config
+
+!PC1 = MAC 0001.0002.000A connected to SW1 on port g0/1 
+!Server located at 192.168.1.10 connected to SW1 through g0/2
+
+SW1(config) #interface g0/1
+SW1(config-if) #switchport mode access
+
+!enable port-security on g0/1
+SW1(config-if) #switchport port-security
+
+!set the MAC limit == allow 1 MAC address = PC1 will send the 1st frame
+SW1(config-if) #switchport port-security maximum 1
+
+!using sticky learning = 1 sticky address 
+!SW1 adds the learned MAC to its running-config
+SW1(config-if) #switchport port-security mac-address sticky
+
+!select "shutdown mode" = a violation disables the entire port
+SW1(config-if) #switchport port-security violation shutdown
+SW1(config-if) #no shutdown
+SW1(config-if) #end
+
+
+!PC1 ping the server
+C:\> ping 192.168.1.10
+
+!verification
+!check g0/1 == Sticky MAC Addresses:1 <==> !Secure-up, sticky 0001.0002.000A
+
+SW1 #show port-security interface g0/1
+Port Security      :Enabled
+Port Status        :Secure-up
+Violation Mode     :Shutdown
+Maximum MAC Addresses    :1
+Sticky MAC Addresses     :1
+Security Violation Count :0
+
+!unplug and plug into PC2 
+!ping the server with a different MAC
+!if an unauthorized PC2 tries to connect to the same port => SW1 sees a second MAC ==> g0/1 enters the "ERR-DISABLED" state, sticky 0001.0002.000A
+
+!verification
+!Security Violation Count :1 
+!PC1's MAC stays on that port
+
+SW1 #show port-security interface g0/1
+Port Security      :Enabled
+Port Status        :Secure-Shutdown
+Violation Mode     :Shutdown
+Maximum MAC Addresses    :1
+Sticky MAC Addresses     :1
+Security Violation Count :1
+
+!reconnect PC1 and reset g0/1
+SW1(config) #interface g0/1
+SW1(config-if) #shutdown
+SW1(config-if) #no shutdown
+SW1(config-if) #exit
