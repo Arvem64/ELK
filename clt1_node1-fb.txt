@@ -19,7 +19,7 @@ openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out clt1_no
 #generate CSR
 openssl req -new -key clt1_node1-fb.key \
 -out clt1_node1-fb.csr \
--config OpensslConfig-CA.cnf
+-config OpensslConfig-CSR.cnf
 
 #sign the CSR with CA:: generate a CA-Signed cert, CN = Internal_Elastic-CA
 openssl x509 -req -in clt1_node1-fb.csr -CA Internal_Elastic-CA-cert.crt -CAkey Internal_Elastic-CA-prkey.key \
