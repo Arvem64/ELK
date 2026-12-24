@@ -21,14 +21,16 @@ openssl req -new -key clt1_node1-fb.key \
 -out clt1_node1-fb.csr \
 -config OpensslConfig-CSR.cnf
 
+openssl req -in clt1_node1-fb.csr -text -noout
+
 #sign the CSR with CA:: generate a CA-Signed cert, CN = Internal_Elastic-CA
 openssl x509 -req -in clt1_node1-fb.csr -CA Internal_Elastic-CA-cert.crt -CAkey Internal_Elastic-CA-prkey.key \
--Cacreateserial -out clt1_node1-fb.crt -days 365 -sha256 -extfile OpensslConfig-CA.cnf -extentions v3_req
+-Cacreateserial -out clt1_node1-fb.crt -days 365 -sha256 -extfile OpensslConfig-CA.cnf -extentions v3_client
 
 #generate a self-signed cert
 
-openssl req --new -x509 -key clt1_node1-fb.key -out clt1_node1-fb.crt -days 365 \
--config OpensslConfig-selfsigned. -extentions v3_req
+openssl req -new -x509 -key clt1_node1-fb.key -out clt1_node1-fb.crt -days 365 \
+-config OpensslConfig-selfsigned.cnf -extentions v3_client
 
 #verify the generated cert
 openssl x509 -in clt1_node1-fb.crt -noout -text
