@@ -18,15 +18,15 @@ OU = IT
 #the Subject
 CN = Client1-node1-FB
 
-[ v3_client]
+[ v3_client ]
 
 basicConstraints = critical, CA:false
 keyUsage = critical, digitalSignature
 extendedKeyUsage = clientAuth
 
 #subjectKeyIdentifier = identify the key belonging to the cert itself
-#hash = tells Openssl tocreate an ID for the client's ownn public key
-#SKI = client's publick key ID
+#hash = tells Openssl to create an ID for the client's own public key
+#SKI = client's public key ID
 subjectKeyIdentifier = hash
 
 #authorityKeyIdentifier = identify which CA issued the client cert
