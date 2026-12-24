@@ -1,0 +1,45 @@
+[ req ]
+
+# EC curve is specified when generating the private key
+#default_bits = 256
+
+prompt = no
+default_md = sha256
+distinguished_name = dn
+req_extensions = v3_client
+
+[ dn ]
+C = US
+ST = California
+L = California
+O = Company
+OU = IT
+
+#the Subject
+CN = Client1-node1-FB
+
+[ v3_client]
+
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = clientAuth
+
+#subjectKeyIdentifier = identify the key belonging to the cert itself
+#hash = tells Openssl tocreate an ID for the client's ownn public key
+#SKI = client's publick key ID
+subjectKeyIdentifier = hash
+
+#authorityKeyIdentifier = identify which CA issued the client cert
+#keyid = copy the CA's Subject Key Identifier (SKI) into the cient's Authority Key Identifier (AKI)
+#issuer = include the issuer's name and cert serial number
+#AKI = CA's public key ID
+authorityKeyIdentifier = keyid,issuer
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = clt1_node1
+#DNS.2 = clt2_node1
+#DNS.3 = clt3_node1
+IP.1 = 172.16.1.10
+#IP.2 = 172.16.1.11
+#IP.3 = 172.16.1.12
