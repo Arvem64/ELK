@@ -2,13 +2,13 @@
 
 #generating EC private key (prime256v1)
 #genkey = generate EC keys through ecparam (old)
-openssl ecparam -name prime256v1 -genkey -out Internal_Elastic-CA-prkey.key
+#openssl ecparam -name prime256v1 -genkey -out Internal_Elastic-CA-prkey.key
 
 #recommended: modern cmd for generating pair keys
 #genpkey = handle many different encryption types like RSA, Elliptic Curve or Ed25519 \
-if specific settings need to be   
+
 #pkeyopt: handle  key parameters
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out clt1_node1-fb.key
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out Internal_Elastic-CA-prkey.key
 
 #generate CSR
 openssl req -new -x509 -key Internal_Elastic-CA-prkey.key -CAcreateserial -out Internal_Elastic-CA-cert.crt \
