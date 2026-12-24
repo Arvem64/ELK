@@ -183,6 +183,16 @@ openssl x509 -in nginx_identity_ed25519.crt -text -noout
 #text: print a human readable text
 #noout: skip the encoded part
 
+#-------------------------------------------------------------------------------
+#connection test
+
+openssl s_client -connect internal.company.com:443 -servername es_node1.internal.company.com -tls1_3 -groups X25519MLKEM768 </dev/null
+
+#-servername = send hostname through SNI (Server Name Indication) in the TLS ClientHello
+#-groups = restrict the supported TLS key exchange groups offered by the client to X25519MLKEM768:X25519:secp256r1 
+#</dev/null = send EOF (End Of File), no more flags, process the connection and close it to the keyboard 
+#es_node1.internal.company.com and internal.company.com = resolved by DNS and point to the same IP@
+
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 Old TLS 1.2 : The browser randomly generates the pre-master key from which we derive the master key, encrypts it with the website's RSA Public Key and sends it after. The handshake keys are created after \
