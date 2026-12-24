@@ -18,7 +18,7 @@ OU = IT
 #the Subject
 CN = Internal_Elastic-CA
 
-[ v3_ca]
+[ v3_ca ]
 
 #CA:true  identifies this cert as a certificate Authority
 #pathlen:0 = allow this CA issue end-entity cert(client/server certs), but not subordinate CA certificates, it receives its CA cert from another CA (usually Root CA =pathlen:1)
