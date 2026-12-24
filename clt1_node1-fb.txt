@@ -5,7 +5,7 @@
 
 #1. client connects to Elasticsearch
 #2. server requests the client's cert = ES sends a TLS CertificateRequest message
-#3. client presents its cert = client sends clt1_node1-fb-cert.crt and proves possession of its private key by signing handshake data
+#3. client presents its cert = client sends clt1_node1-fb.crt and proves possession of its private key by signing handshake data
 #4. ES validates the cert = ES checks: CA signature + validity + EKU (clientAuth) + cert chain (does it chain back to a trusted CA) + private-key possession + revocation (if config)
 
 #generating EC private key (prime256v1)
@@ -14,8 +14,7 @@ openssl ecparam -name prime256v1 -genkey -out clt1_node1-fb.key
  
 
 #generate CSR
-openssl req -new -key \
-key clt1_node1-fb.key \
+openssl req -new -key clt1_node1-fb.key \
 -out clt1_node1-fb.csr \
 -config OpensslConfig-CA.cnf
 
@@ -26,7 +25,7 @@ openssl x509 -req -in clt1_node1-fb.csr -CA Internal_Elastic-CA-cert.crt -CAkey 
 #generate a self-signed cert
 
 openssl req --new -x509 -key clt1_node1-fb.key -out clt1_node1-fb.crt -days 365 \
--config OpensslConfig-self-signed. -extentions v3_req
+-config OpensslConfig-selfsigned. -extentions v3_req
 
 #verify the generated cert
 openssl x509 -in clt1_node1-fb.crt -noout -text
