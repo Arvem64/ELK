@@ -134,6 +134,7 @@ output.logstash:
 	
    #generate Filebeat's cert with SAN = hostname'client 
    #opional: use in case of Logstash requires mutual TLS (client auth) => only check the CA's signature, if it's a trusted CA
+   #client hostname = DNS.1 = clt1_node1/ IP.1 = 172.16.1.10
    #sudo chmod 640 /etc/pki/tls/certs/filebeat/clt1_node1-fb.crt
    #sudo chmod 700 /etc/pki/tls/private/filebeat/clt1_node1-fb.key   
    #Filebeat collects DNS.1 = clt1_node1's logs
