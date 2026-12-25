@@ -44,7 +44,7 @@ SW1# copy running-config startup-config
 SW1# show ip dhcp snooping
 
 !show the IP-to-MAC associations learned by the switch through DHCP transactions
-!host 10.0.15.20, with MAC address 00:1A:2B:3C:4D:5E, located in Vlan 15 and connected to Gi0/20 interface and bound through dhcp-snooping has a lease duration of 1 day   
+!host 10.0.15.20, with MAC address 00:1A:2B:3C:4D:5E, located a Vlan 15, connected to Gi0/20 interface and bound to dhcp-snooping has a 1-day lease duration   
 SW1# show ip dhcp snooping binding
 
 MacAddress         IpAddress    Lease(sec)  Type          VLAN   Interface
