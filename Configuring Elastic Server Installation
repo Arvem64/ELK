@@ -455,13 +455,18 @@ http {
      ###in case of using: generation the generated RSA Keys or encrypting the private key despite the selected algorithm
 
      #recommended: passphrase stored in plaintext in the tmpfs file, to decrypt the encrypted private key:
-     ssl_password_file /run/credentials/nginx.service/nginx_tls_passphrase;
+     ssl_password_file /run/credentials/nginx.service/nginx_pass;
 
      #tells nginx where to find the passphrase for its encrypted TLS private key and the file must have chmod 400 -- read-only:
      #!passphrase is in plaintext:
      #ssl_password_file /etc/nginx/nginx_tls_passphrase.txt;
+	 
      #===============================================================================
-
+     #in case of using AES-256-CBC
+	 
+     #ssl_password_file /run/credentials/nginx.service/nginx_pass-aes-256-cbc;
+	 
+     #===============================================================================
      #ssl protocols:
      ssl_protocols TLSv1.2 TLSv1.3;
      
@@ -1212,6 +1217,7 @@ Group=root
 #by default, it's root
 
 LoadCredentialEncrypted=nginx_pass:/etc/pki/tls/private/nginx_tls_passphrase.cred
+LoadCredentialEncrypted=nginx_pass-aes-256-cbc:/etc/pki/tls/private/nginx_tls_passphrase-aes-256-cbc.cred
 Exec="cmd to start the service"
 
 ----------------------------------------------------------------------------------
@@ -1252,11 +1258,13 @@ openssl req -x509 -noenc -days 200 -newkey ec \
 
 #P-256: can support both ECDSA signatures and ECDH key agreement
 
+#----------------------------------------------------------------------------
 #in case of generating a pair key encrypted with aes-256-cbc algorithm:
-#aes-256-cbc = encrypt the private key file; requires a passphrase (plaintext = avoid)
+#aes-256-cbc = encrypt the private key file; requires a passphrase (plaintext = systemd-encrypt the passphrase)
 #openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 \
 -aes-256-cbc -out /etc/pki/tls/private/kibana_identity_p256.key
 #sudo chmod 600 /etc/pki/tls/private/kibana_identity_p256.key
+
 
 #----------------------------------------------------------------------------------------
 ###in case of: generating pair keys and a self-signed certificate using Ed25519 algorithm (key could be used as CA key to sign servers' certs )
