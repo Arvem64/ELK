@@ -437,8 +437,8 @@ http {
      #Configure SSL on a specific address [Private-IP@]:443 = this guarantees Nginx completely ignores requests coming from WAN interface
      listen 10.0.0.11:443 ssl;
 	 #listen on multiple IPs
-     #listen 10.0.0.20:443 ssl;
-     #listen 10.0.0.30:443 ssl;
+     #listen 10.0.0.12:443 ssl;
+     #listen 10.0.0.13:443 ssl;
 
      #users access https://elk-srv or https://kibana-nginx.internal.company.com or internal subdomain FQND:: https://es_node1.internal.company.com
 
