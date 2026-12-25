@@ -26,13 +26,13 @@ extendedKeyUsage = clientAuth
 
 #subjectKeyIdentifier = identify the key belonging to the cert itself
 #hash = tells Openssl to create an ID for the client's own public key
-SKI = client's public key ID
+#SKI = client's public key ID
 subjectKeyIdentifier = hash
 
 #authorityKeyIdentifier = identify which CA issued the client cert
 #keyid = copy the CA's Subject Key Identifier (SKI) into the cient's Authority Key Identifier (AKI)
 #issuer = include the issuer's name and cert serial number
-AKI = CA's public key ID
+#AKI = CA's public key ID
 authorityKeyIdentifier = keyid,issuer
 subjectAltName = @alt_names
 
