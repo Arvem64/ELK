@@ -20,7 +20,8 @@ SW1(config)# interface GigabitEthernet 0/33
 SW1(config-if)# ip dhcp snooping trust
 SW1(config-if)# exit
 
-!DHCP Snooping builds the binding database locally- SW2 and SW3 do not receive the entries learned by SW1- if this later goes down, given the priority, SW2 becomes the root bridge and learns in turn the MAC addresses; and store them locally
+!DHCP Snooping builds the binding database locally- SW2 and SW3 do not receive the entries learned by SW1- if this later goes down, given the priority, \
+SW2 becomes the root bridge and learns in turn the MAC addresses; and store them locally
 !when performing DAI validation, each switch needs its own DHCP Binding DataBase
 !trust EtherChannel to SW2
 SW1(config)# interface Port-channel1
@@ -43,7 +44,7 @@ SW1# copy running-config startup-config
 SW1# show ip dhcp snooping
 
 !show the IP-to-MAC associations learned by the switch through DHCP transactions
-!host 10.0.15.20, with MAC address 00:1A:2B:3C:4D:5E, located in Vlan 15 and connected to Gi0/20 interface and binned through dhcp-snooping has a lease duration of 1 day   
+!host 10.0.15.20, with MAC address 00:1A:2B:3C:4D:5E, located in Vlan 15 and connected to Gi0/20 interface and bound through dhcp-snooping has a lease duration of 1 day   
 SW1# show ip dhcp snooping binding
 
 MacAddress         IpAddress    Lease(sec)  Type          VLAN   Interface
@@ -66,7 +67,8 @@ SW2(config-if)# exit
 !----------------------------------------------------------
 Dynamic ARP Inspection Configuration
 
-!enable Dynamic ARP Inspection (DAI) on Vlans to prevent ARP spoofing (ARP cache poisoning = an attacker sends fake ARP responses claiming that their own machine's MAC address belongs to a different IP address such as the default gateway)
+!enable Dynamic ARP Inspection (DAI) on Vlans to prevent ARP spoofing (ARP cache poisoning = an attacker sends fake ARP responses claiming that their own machine's MAC address \
+belongs to a different IP address such as the default gateway)
 !DAI is configured per interface and checks ARP packets entering each switch and the router 
 !trunk ports are trusted and access ports remain untrusted
 !DAI uses DHCP Snooping binding database to validate ARP packets from untrusted ports (so we configure dhcp snooping on the trunk port, Port-channel1 and Port-channel2)
