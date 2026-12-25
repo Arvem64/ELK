@@ -20,7 +20,8 @@ openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out clt1_no
 #dn + @altnames included in the OpensslConfig-CSR.cnf file
 openssl req -new -key clt1_node1-fb.key \
 -out clt1_node1-fb.csr \
--config OpensslConfig-CSR.cnf
+-config OpensslConfig-CSR.cnf \
+-reqexts v3_client
 
 openssl req -in clt1_node1-fb.csr -text -noout
 
