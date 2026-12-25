@@ -1,5 +1,17 @@
 Port Security Config
 
+dynamic mode (default) = dynamically learns and stores MAC addresses/port connected to (default = 1MAC) in CAM table/SRAM (volatile = entries removed if reloading or restarting)
+sticky mode = learns MAC addresses/port connected to and stores in MAC table and running-config (default = 1MAC)
+aging time 10 = drop entry 10min after aging type inactivity* or aging type absolute*
+aging type inactivity* = drop MAC/Port entry 10min after no more traffic (reset the aging time	every time a frame arrives)
+aging type absolute* (default) = drop MAC/port entry 10min after learning the MAC (count down 10min from when the MAC was first learned) even it still receives traffic on that port
+protect mode = drop silently unauthorized traffic/ port stays Up/no logs syslog records/ does not increment violation counter
+restrict mode = drop unauthorized traffic/ port stays Up/ record logs syslog/ increment violation counter
+shutdown mode = drop unauthorized traffic/ port = "err-disabled"/ record logs syslog/ increment violation counter
+
+!---------------------------------------------------------------
+!sticky mode 
+
 !PC1 = MAC 0001.0002.000A connected to SW1 on port g0/1 
 !Server located at 192.168.1.10 connected to SW1 through g0/2
 
@@ -57,3 +69,27 @@ SW1(config) #interface g0/1
 SW1(config-if) #shutdown
 SW1(config-if) #no shutdown
 SW1(config-if) #exit
+
+
+SW1 #show port-security address
+SW1 #clear port-security sticky interface g0/1
+SW1 #clear port-security sticky address 0001.0002.000A
+SW1 #clear port-security sticky
+
+!---------------------------------------------------
+!Dynamic mode
+
+SW1(config) #interface g0/1
+SW1(config-if) #switchport mode access
+SW1(config-if) #switchport port-security
+SW1(config-if) #switchport port-security maximum 2
+SW1(config-if) #switchport port-security violation restrict 
+SW1(config-if) #switchport port-security aging time 10
+SW1(config-if) #switchport port-security aging type inactivity
+SW1(config-if) #no shutdown
+SW1(config-if) #end
+
+SW1 #show port-security address
+SW1 #clear port-security dynamic interface g0/1
+SW1 #clear port-security dynamic address 0001.0002.000A
+SW1 #clear port-security dynamic
