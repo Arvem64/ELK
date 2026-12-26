@@ -30,7 +30,7 @@ Router(config) #ntp authentication-key 5 md5 PASSWORD123!
 !Mark key 5 as trusted 
 !tells the router to accept NTP messages with the key 5 included in the NTP packets
 !server (Router)sends NTP packet with that key and an authentication digest (the password's hash)
-!client receive the packet and checks whether Key ID 5 is configured 
+!client receives the packet and checks whether Key ID 5 is configured 
 !client uses the shared password to calculate and verify the digest 
 Router(config) #ntp trusted-key 5
 
