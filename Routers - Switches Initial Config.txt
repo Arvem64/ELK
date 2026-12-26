@@ -17,6 +17,10 @@ Router1(config)# line console 0
 
 !authenticate using the locally configured username and password 
 Router1(config-line)# login local
+
+!stop the router's automatic pop-up notifications from cutting off while typing
+Router1(config-line)# logging synchronous
+
 Router1(config-line)# exec-timeout 0 30
 Router1(config-line)# exit
 
@@ -28,7 +32,7 @@ Router(config-if) # exit
 !enable logging
 Router1(config) #logging on
 
-!store logs loccalyy in the router's RAM
+!store logs localy in the router's RAM
 !64000 = buffer size in bytes
 !default = debugging  severity levels 0-7 are logged
 Router1(config) #logging buffered 64000 
@@ -74,6 +78,8 @@ Router1(config-line)# access-class VTY-SSH-MGMT in vrf-also
 
 !authenticate using the locally configured username and password (local BD)
 Router1(config-line)# login local
+
+Router1(config-line)# logging synchronous
 
 !set the idle time = 5 min before disconnecting
 Router1(config-line)# exec-timeout 5 0
