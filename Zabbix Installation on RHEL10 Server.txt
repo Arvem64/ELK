@@ -1,0 +1,276 @@
+Zabbix Installation on Rhel 10 Server
+
+#update installed packages
+dnf update -y
+
+#Download and install the official 8.0 repo packages
+
+#rpm = RPM package manager
+-U = upgrade or install
+-v = verbose mode
+-h = display installation progress
+rpm -Uvh https://repo.zabbix.com/zabbix/8.0/release/rhel/10/noarch/zabbix-release-latest.el10.noarch.rpm
+
+#refresh dnf repo cache
+dnf clean all
+dnf makecache
+
+#check that the repo is available
+dnf repolist
+
+#install MariaDB
+dnf install mariadb-server -y
+
+#enable and start the service
+systemctl enable --now mariadb
+
+#verification
+systemctl status mariadb
+
+#secure MariaDB
+mariadb-secure-installation
+##remove anonymous users
+##disable remote root login
+##remove the test database
+##reload privilege tables
+
+#log in to mariaDB 
+
+mariadb -u root -p
+
+#if blank password, press enter
+#==========================================================================
+#exec
+#Zabbix server will use this account rather than the MariaDB root account 
+#create the DB used by Zabbix
+#utf8mb4 = support Unicode characters
+#utf8mb4_bin = provide binary collation
+create DATABASE zabbix CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+create USER 'zabbix'@'localhost' IDENTIFIED BY 'PASSWORD123!';
+
+#GRANT ALL PRIVILEGES = allow the Zabbix account full control over the zabbix DB (select, insert, update, delete, create, drrop and alter)
+#zabbix.* = limit those permissions strictly to all tables(*) inside the zabbix DB
+#TO 'zabbix'@'localhost' = apply these permissions only to the user Zabbix when connecting directly from the same machine(localhost)
+GRANT ALL PRIVILEGES ON zabbix.* TO 'zabbix'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+
+#===========================================================================
+#install zabbix server, frontend and agent 2
+
+#install the required packages
+zabbix-server-mysql= Zabbix server with MySQL/MariaDB database support
+zabbix-web-mysql= web frontend with MySQL/MariaDB support
+zabbix-apache-conf= Apache config for the ZAbbix frontend
+zabbix-sql-scripts= SQL scripts used to initialize the database
+zabbix-selinux-policy=SELinux policies required Zabbix
+zabbix-agent2= agent for monitoring the local RHEL server 
+mariadb= MariaDB client utilities
+dnf install -y zabbix-server-mysql zabbix-web-mysql zabbix-apache-conf zabbix-sql-scripts zabbix-selinux-policy \
+zabbix-agent2 mariadb
+
+#import the initial Zabbix DB schema
+#Zabbix requires predefined DB tabes to store its config and monitoring information
+#zcat= decompress and display files(.gz or .Z)
+#server.sql.gz= contain the initial ZAbbix DB structure and data
+#mariadb= connect to DB  
+#enter the DB user's password when prompted
+#zabbix= specify the target DB
+zcat /usr/share/zabbix/sql-scripts/mysql/server.sql.gz | mariadb --default-character-set=utf8mb4 -uzabbix -p zabbix  
+
+#configure Zabbix Server
+vi /etc/zabbix/zabbix_server.conf
+
+#=================================================================================
+DBHost=localhost
+
+#DBPassword= tells Zabbix server which password to use when connecting to MarriaDB
+#DBPassword=use_the_same_password_created_in_MariaDB
+DBPassword=PASSWORD123!
+
+#==================================================================================
+#configure PHP timezone
+vi /etc/php-fpm.d/zabbix.conf
+
+#==================================================================================================
+#php_value[date.timezone] = PHP uses this timezone when displaying dates and times in the frontend
+php_value[date.timezone] = America/Los_Angeles
+
+#===================================================================================================
+#configure SELinux
+
+#setsebool = used to flip SELinux boolean switches on or off (to toggle existing built-in SELinux rules)
+#-P= persist across reboots
+#Zabbix provides a dedicated SELinux policy package for RHEL10
+##enable the required HTTP-to-Zabbix communication
+setsebool -P httpd_can_connect_zabbix on
+
+#check
+getsebool httpd_can_connect_zabbix
+
+#---------------------------------
+#std output:
+#the policy package and selinux boolean help apache communicate with Zabbix server while SELinux remains enabled
+httpd_can_connect_zabbix ---> on
+#---------------------------------
+
+#start Zabbix server
+systemctl enable --now zabbix-server
+
+#start agent2
+systemctl enable --now zabbix-agent2
+
+#start PHP-FPM
+systemctl enable --now php-fpm
+
+#verification
+systemctl status zabbix-server
+systemctl status zabbix-agent2
+systemctl status httpd
+systemctl status php-fpm
+systemctl status mariadb
+
+#-------------------------------
+#generate an SSL self-signed cert + private key
+
+mkdir -p /etc/httpd/ssl/private
+mkdir -p /etc/httpd/ssl/cert
+chmod 700 /etc/httpd/ssl/private
+chmod 700 /etc/httpd/ssl/cert
+
+openssl req -x509 -noenc -days 365 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+-keyout /etc/httpd/ssl/private/zabbix-key.key -out /etc/httpd/ssl/cert/zabbix-cert.crt \
+-subj "/C=US/ST=California/L=California/O=company/OU=IT/CN=Zabbix-Server-Internal-Company" \
+-addext "subjectAltName=DNS:zabbix-srv.internal.company.com,DNS:zabbix-srv,IP:10.0.10.50" \
+-addext "extendedKeyUsage=serverAuth" 
+
+#install Apache'S SSl/TLS module
+dnf install mod_ssl openssl -y
+
+#config Apache HTTPS
+vi /etc/httpd/conf.d/ssl.conf
+
+add the following:
+#-----------------------------------------------------
+</> apache
+#virtualHost = tells Apache how to handle requests for a particular IP@, port or hostname
+ 
+ #*:443 == accept HTTPS requests on all server interfaces
+<VirtualHost _default_:443>
+
+    #ServerName = identify the hostname
+    ServerName zabbix-srv.internal.company.com:443
+	
+	#**when accessing https://zabbix-srv.internal.company.com/
+    #**Apache serves the frontend from /usr/sare/zabbix:
+	DocumentRoot "/usr/share/zabbix"
+	
+	#enable TLS
+	SSLEngine on
+	
+	#public cert
+	SSlCertificateFile /etc/httpd/ssl/cert/zabbix-cert.crt
+	
+	#private key
+	SSlCertificateKeyFile /etc/httpd/ssl/private/zabbix-key.key
+   
+</VirtualHost>
+
+#**when accessing https://zabbix-srv.internal.company.com/
+#**Apache serves the frontend from /usr/sare/zabbix:
+/usr/share/zabbix/
+|- index.php
+|- api_jsonrpc.php
+|- assets/
+|- include/
+|- app/
+
+#----------------------------------------------------------
+#set permissions and ownership
+
+chown root:root /etc/httpd/ssl/cert/zabbix-cert.crt
+chown root:root /etc/httpd/ssl/private/zabbix-key.key
+chmod 640 /etc/httpd/ssl/cert/zabbix-cert.crt 
+chmod 600 /etc/httpd/ssl/private/zabbix-key.key
+
+#check cert
+openssl s_client -connect zabbix-srv.internal.company.com:443 -servername zabbix-srv.internal.company.com
+openssl x509 -in /etc/httpd/ssl/cert/zabbix-cert.crt  -noout -subject -issuer -dates -ext subjectAltName
+
+#-----------------------------
+#config SELinux
+
+#if semanage unavailable
+#dnf install policycoreutils-python-utils -y
+
+#apply the appropriate Apache file context (semanage +restorecon)
+##semanage = manage SELinux policies and configs
+#fcontext = manage SELinux file contexts
+#-a = add new rule
+#-t cert_t = assign the cert file type
+#/etc/httpd/ssl(/.*)? = match the SSL directory and its contents 
+###define SELinux file context
+semanage fcontext -a -t cert_t "/etc/httpd/ssl(/.*)?"
+
+##restorecon = apply the SELinux contexts* defined by policy to files
+#*SELinux context = is a security label assigned to a linux file, directory, process or network resource  
+#-R = recursive
+#-v = verbose mode
+###apply the SELinux context
+restorecon -Rv /etc/httpd/ssl
+
+#check labels
+
+#ls -Z = show the SELinux context
+#we should see SELinux type cert_t on the cert + private key
+ls -lZ /etc/httpd/ssl/cert
+ls -lZ /etc/httpd/ssl/private
+
+#permissions = check who an acces files
+#SELinux = check if access is permitted by a policy 
+#------------------------------------------
+
+#configure the firewall
+firewall-cmd --permanent --add-service=https 
+firewall-cmd --reload
+firewall-cmd --list-allow
+
+#check apache
+apachectl configtest 
+
+#start apache
+systemctl enable --now httpd
+
+#-------------------------------
+#config Zabbix web interface
+
+#access Zabbix web interface
+#https://SERVER-IP/zabbix
+https://10.0.10.50/zabbix
+#select the language
+
+#check PHP extensions and setting
+
+#configure the DB
+DB type MySQL
+DB host localhost
+DB port 0
+DB name zabbix
+User zabbix
+PASSWORD PASSWORD123!
+
+#zabbix server details
+Host localhost
+Port 10051
+Name Zabbix Server
+
+#default login credentials
+#Username = Admin + Password = zabbix
+
+check teh Zabbix server
+systemctl status zabbix-server
+systemctl status zabbix-agent2
+
+tail -f /var/log/zabbix/zabbix_server.log
+tail -f /var/log/zabbix/zabbix_agent2.log
+ss -plntu | grep -E '10050|10051|443'
