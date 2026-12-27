@@ -61,7 +61,7 @@ EXIT;
 #install the required packages
 zabbix-server-mysql= Zabbix server with MySQL/MariaDB database support
 zabbix-web-mysql= web frontend with MySQL/MariaDB support
-zabbix-apache-conf= Apache config for the ZAbbix frontend
+zabbix-apache-conf= Apache config for the Zabbix frontend
 zabbix-sql-scripts= SQL scripts used to initialize the database
 zabbix-selinux-policy=SELinux policies required Zabbix
 zabbix-agent2= agent for monitoring the local RHEL server 
@@ -274,3 +274,10 @@ systemctl status zabbix-agent2
 tail -f /var/log/zabbix/zabbix_server.log
 tail -f /var/log/zabbix/zabbix_agent2.log
 ss -plntu | grep -E '10050|10051|443'
+
+https://www.zabbix.com/documentation/8.0/en/manual/installation
+https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages
+#if apache
+https://www.zabbix.com/download?zabbix=8.0&os_distribution=alma_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=apache
+#if Nginx
+https://www.zabbix.com/download?zabbix=8.0&os_distribution=red_hat_enterprise_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=nginx
