@@ -8,17 +8,21 @@ node.name: node-1 #(it does not necessarily have to match the hostname)
 path.data: /var/lib/elasticsearch
 path.logs: /var/log/elasticsearch
 
-network.host: 127.0.0.1 (default address) #(for example, in case of LAN, set to the server's private IP@ = 10.0.0.11, or to 0.0.0.0 = listen on all available network interfaces)
-http.port: 9200
+#network.host: 127.0.0.1 (default address) #(for example, in case of LAN, set to the server's private IP@ = 10.0.0.11, or \
+to 0.0.0.0 = listen on all available network interfaces)
+#http.port: 9200
 
 #discovery.type: single-node #(in case of 1 node in the cluster)
 
 xpack.security.enabled: true #(to enable security features: auth, TLS enforcement, RBAC "Role-Based Access Control")
-xpack.security.http.ssl.enabled: true #(to encrypt the traffic between the clients (logstash-kibana-curl) and Elasticsearch, it means Elasticsearch's REST API uses HTTPS instead of plain HTTP, it will be https://SERVER-IP@:9200) 
+xpack.security.http.ssl.enabled: true #(to encrypt the traffic between the clients (logstash-kibana-curl) and Elasticsearch, \
+it means Elasticsearch's REST API uses HTTPS instead of plain HTTP, it will be https://SERVER-IP@:9200) 
 xpack.security.transport.ssl.enabled: true #(to encrypt the elasticsearch node-to-node communication)
-xpack.security.transport.ssl.verification_mode: certificate
+xpack.security.transport.ssl.verification_mode: full
 
-#certificate: recommended by Elastic -- an appropriate verification mode for transport if the cluster topology changes often, because transport certs are issued per-CA-trust rather than matching hostname/IP for every node "full" (nodes get added/removed, so IPs change often), unless we have a stable DNS/hostnames per node.
+#full (default) = verify that the client's cert is signed by a trusted CA and the SAN match the hostname/IP being connected to 
+#certificate: an appropriate verification mode for transport if the cluster topology changes often, because transport certs are issued per-CA-trust rather \
+than matching hostname/IP for every node "full" (nodes get added/removed, so IPs change often), unless we have a stable DNS/hostnames per node.
 
 ************************************************************
 In case of multiple nodes, for load balancing and redundancy purposes (for example, 3 nodes 10.0.0.11, 10.0.0.12, 10.0.0.13 // subnet mask 255.255.255.0 -- The decimal equivalent /24):
@@ -35,12 +39,17 @@ transport.port: 9300 #(default port, for communication between nodes)
 #add the firewall rules to allow only the authorized subnet, since the ports are listening on all interfaces:
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/24" port port="9200" protocol="tcp" accept'
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/24" port port="9300" protocol="tcp" accept'
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/24" port port="443" protocol="tcp" accept'
+sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="10.0.0.0/24" port port="8080" protocol="tcp" accept'
 sudo firewal-cmd --reload
 
 #(bootstrap --start-- the cluster using an initial set of master-eligible nodes, it means which nodes participate in creating the new cluster)
 cluster.initial_master_nodes: ["node-1", "node-2" , "node-3"]
 
-#!Important: after the cluster successfully formed for the first time, remove cluster.initial_master_nodes from the configuration. This setting is only meant for the very first bootstrap. For the regular restarts, rolling updates or adding new nodes, leave it removed. With this misconfiguration, it may cause a Split-brain at the cluster management level. Once this occurs, data loss happens in two ways:: Divergent Data: some clients will write data to "Cluster A" and others to "Cluster B" // Overwritten Cluster State: bootstrapping a new cluster and pointing to an existing data path, it can overwrite the cluster metadata on disk. The original indices and data mapping become invisible to Elasticsearch, rendering the existing data unrecoverable.
+#!Important: after the cluster successfully formed for the first time, remove cluster.initial_master_nodes from the configuration. This setting is only meant for the very first bootstrap. \
+For the regular restarts, rolling updates or adding new nodes, leave it removed. With this misconfiguration, it may cause a Split-brain at the cluster management level. \
+Once this occurs, data loss happens in two ways:: Divergent Data: some clients will write data to "Cluster A" and others to "Cluster B" // Overwritten Cluster State: bootstrapping \
+a new cluster and pointing to an existing data path, it can overwrite the cluster metadata on disk. The original indices and data mapping become invisible to Elasticsearch, rendering the existing data unrecoverable.
 
 discovery.seed_hosts: #(a string containing the addresses separated by commas, the default value for discovery.seed_hosts is ["127.0.0.1", "[::1]"])
 ["10.0.0.11", "10.0.0.12", "10.0.0.13"]
@@ -89,8 +98,10 @@ tags: ["Suricata-logs"]
 
   parsers:
      ndjson:
-     keys_under_root: true # the keys (decoded JSON fields of the log line) are copied to the top level of the output document alongside message and @timestamp instead of these fields get nested inside a json object, when parsing.
-     add_error_key: true # if JSON parsing encounters an error, Filebeat adds an error.message field to the event instead of silently dropping/pasing the raw line -- critical for catching malformed log lines.
+     keys_under_root: true # the keys (decoded JSON fields of the log line) are copied to the top level of the output document alongside message and @timestamp instead of \
+	 these fields get nested inside a json object, when parsing.
+     add_error_key: true # if JSON parsing encounters an error, Filebeat adds an error.message field to the event instead of silently dropping/pasing the raw line -- critical \
+	 for catching malformed log lines.
 
 --------------------------------------------------------------------------------------------------------------------------------------
 #if you are still using the old configuration, you should allow deprecated use until jumping to 9.x at which point it will be fully removed:
@@ -119,7 +130,8 @@ output.logstash:
 #hosts option expects an array:
 #hosts: ["https://elk-srv:9200", "https://es_node1.internal.company.com:9200", "https://10.0.0.11:9200", "https://10.0.0.12:9200", "https://10.0.0.13:9200"]
 
-#in case of one way TLS (a self-signed certificate issued by Elastic Server, which acts as a certificate authority (CA)). Keep this certificate where the Issuer and SubjectName "/CN" are indentical-namely, "elk-srv":
+#in case of one way TLS (a self-signed certificate issued by Elastic Server, which acts as a certificate authority (CA)). \
+Keep this certificate where the Issuer and SubjectName "/CN" are indentical-namely, "elk-srv":
 #ssl.certificate_authorities: ["/etc/pki/tls/certs/logstash-forwarder.crt"]
   
   protocol: https
@@ -379,7 +391,8 @@ sudo journalctl -u kibana -f
 ####alternative method to create its own http_ca cert:
 
 #Otherwise, run /usr/share/elasticsearch/bin/elasticsearch-certutil http
-#be sure you select N to "Generate a CSR" (Certificate signing request to be sent to a trusted external or internal CA for signing) to generate a CRT instead, and Y to "using an existing CA" if you already created a CA for your cluster, when prompting
+#be sure you select N to "Generate a CSR" (Certificate signing request to be sent to a trusted external or internal CA for signing) to generate a CRT instead, and Y to \
+"using an existing CA" if you already created a CA for your cluster, when prompting
 #it's recommended by Elastic to use the existing HTTP_CA certificate
 ##-------------------------------------------------------------------------------
 ##-------------------------------------------------------------------------------
@@ -533,13 +546,17 @@ http {
          
          #this preserves the client IP through proxy chain, it means, keep any existing X-Forwarded-For and add the current client's @IP:
  	     ##if there is no proxy/load balancer before nginx, the X-Forwarded-For forwarded to kibana stays the same as the X-Real-IP:
-         ##if there is a proxy/load balancer before nginx, and e.g., its IP@=192.168.2.5 & the remote machine 10.0.0.22, the X-Real-IP then will turn into 192.168.2.5(because it will be the remote IP@ to nginx -linked directly to it-) and it will be appended in the right side of the header by nginx where the original client IP 10.0.0.22 is already stored. So, X-Forwarded-For = 10.0.0.22, 192.168.2.5 will be passed to kibana :
+         ##if there is a proxy/load balancer before nginx, and e.g., its IP@=192.168.2.5 & the remote machine 10.0.0.22, the X-Real-IP then will turn into 192.168.2.5\
+		 (because it will be the remote IP@ to nginx -linked directly to it-) and it will be appended in the right side of the header by nginx where the original client IP 10.0.0.22 \
+		 is already stored. So, X-Forwarded-For = 10.0.0.22, 192.168.2.5 will be passed to kibana :
        	 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 	     #protocol fowarded to kibana:: $scheme= https
          proxy_set_header X-Forwarded-Proto $scheme;
 
-         #forward the connection upgrade to kibana = did the client ask to upgrade the connection to "$http_upgrade = Websocket" instead of keeping it a normal HTTP (this protocol allows the server to push information to the browser without this later repeatedly asking, unlike the HTTP protocol, the server waits for the client's request and the connection terminates when the server sends the response = both can send data to each other):
+         #forward the connection upgrade to kibana = did the client ask to upgrade the connection to "$http_upgrade = Websocket" instead of keeping it a normal HTTP (this protocol allows \
+		 the server to push information to the browser without this later repeatedly asking, unlike the HTTP protocol, the server waits for the client's request and the connection terminates \
+		 when the server sends the response = both can send data to each other):
          proxy_set_header Upgrade $http_upgrade;
 
 	     #forward the "Upgrade" value of the previous line to kibana:
@@ -548,7 +565,7 @@ http {
          #bypass the cache if the connection upgrade is "Websocket" because it a live connection = it tells nginx to not fetch responses from the cache:		 								
 	     proxy_cache_bypass $http_upgrade;
 
-     }
+        }
    }
 }
 ----------------------
@@ -672,7 +689,7 @@ input {
 		#logstash proves its identity to beats during the handshake
 		#since logstash is installed on the same server as Elasticsearch => the cert must contain the hostnames = elk-srv, es-node1.internal.company and kibana-nginx.internal.company.com
 		#sudo ln -s /etc/pki/tls/certs/nginx_identity/nginx_identity-cert.crt /etc/pki/tls/certs/logstash/logstash_identity-cert.crt
-		#sudo ln -s /etc/pki/tls/certs/nginx_identity/nginx_identity-cert.key /etc/pki/tls/private/logstash/logstash_identity-key.key
+		#sudo ln -s /etc/pki/tls/certs/nginx_identity/nginx_identity-key.key /etc/pki/tls/private/logstash/logstash_identity-key.key
 		ssl_certificate => "/etc/pki/tls/certs/logstash/logstash_identity-cert.crt" 
 		ssl_key => "/etc/pki/tls/private/logstash/logstash_identity-key.key"
 		
@@ -700,15 +717,47 @@ input {
 		  sincedb_path => "/var/lib/logstash/plugins/inputs/file/zabbix-sincedb"
 		  
           tags => "Zabbix-logs"
-       }
+        }
+		
+		#Zabbix webhook 
+		##webhook = an automated HTTP callback that pushes real-time event data from one app to another URL the moment something happens
+		http{
+		    
+			##1- zabbix agent2 collects monitoring data from the monitored host and sends it to zabbix server
+			##2- zabbix server processes triggers and events
+            ##3- zabbix server executes the webhook javascript* (see below :*creating a custom zabbix macro) and sends the HTTP POST to logstash
+            ##4- logstash receives the event and forwards it to elasticsearch	
+            #use IP@ on which logstash listens (if logstash is installed on the same machine as zabbix server = use localhost,\
+			otherwise, use logstash's LAN IP@ or 0.0.0.0 to listen on all ipv4 interfaces)			
+			host => "0.0.0.0"
+			#TCP port receiving HTTP requests (belongs to logstash not Apache)
+			##communication == encrypted
+			port => 8080
+			
+			#codec = tells logstash to decode incoming JSON data into logstash fields 
+			codec => json
+			
+			#enable SSL
+		    ssl_enabled => true
+			
+            #/etc/pki/tls/certs/zabbix-cert.crt must contain subjectAltName=DNS:localhost,DNS:es_node1.internal.company.com,IP:127.0.0.1,IP:10.0.0.11
+			#identiy the logstash sever connectiong to clients 
+		    ssl_certificate => "/etc/pki/tls/certs/logstash_zabbix-cert.crt" 
+			
+		    ssl_key => "/etc/pki/tls/private/logstash_zabbix-key.key"
+
+            tags => ["Zabbix-webhook-logs"]
+
+		}
 
     }
 
         filter 
 		{
 		      #add tags on filebeat config
-              if "Messages-logs" or "Secure-logs" or "Suricata-logs" or "Zabbix-logs" in [tags]
+              if "Messages-logs" or "Secure-logs" or "Suricata-logs" or "Zabbix-logs" or "Zabbix-webhook-logs" in [tags]
              {
+			    #mutate = modify event fields (add field, rename field, remove field...)
                 mutate{
                 add_field => [ "event_received_date", "%{@timestamp}" ]
                     }
@@ -733,16 +782,30 @@ input {
                        #ruby
                         #{ code =>
                        #'
+					   ##[suricata][event_type] = nested field / [suricata] = parent field
+					   ##fileinfo = file metadata
 					   #if event.get("[suricata][event_type]") == "fileinfo"
-                        #  event.set("[suricata][fileinfo][type]", event.get("[suricata][fileinfo][magic]").to_s.split(",")[0])
+					   
+					    ##[suricata][fileinfo][type] = created by Ruby filter
+						##parsing [suricata][fileinfo][magic] value = store parsed data into [suricata][fileinfo][type]
+						###.to_s = convert the value into a string
+						###.split(",") = split the string wherever it finds a comma
+						###[0] = select the first element (index 0)
+                        #event.set("[suricata][fileinfo][type]", event.get("[suricata][fileinfo][magic]").to_s.split(",")[0])
                          #end
                         #'
                         #}
 						
                    if "Suricata-logs" in [tags]
 				   {
+				      #JSON = parse JSON-formatted data
 				      JSON {
+					    
+						#source = read the JSON content from the existing "message" field
 					    source => "message"
+						
+						#suricata = new field added
+						#target = store the parsed JSON fields inside a new "suricata" field
 						target => "suricata"
 					  
 					  }
@@ -776,7 +839,7 @@ input {
                                }
                             }
                     }if "Zabbix-logs" in [tags]
-                     { csv {
+                    { csv {
                       skip_empty_columns => true
                       separator => ","
 					  
@@ -792,20 +855,52 @@ input {
                         fingerprint {
                         key => "965210HMAC"
                         source => ["message"]
+						
+						#Fingerprint = new field added
+						#Fingerprint = store parsed data inside a new "Fingerprint" field
                         target => "Fingerprint"
                         method => "SHA256"
                         concatenate_sources => true
                     }
                  }
             
+			        if "Zabbix-webhook-logs" in [tags]
+					{
+					   mutate{
+					   
+					        rename => {
+							   "event_id" => "[event][id]" 
+                               "event_name" => "[event][name]"   
+                               "event_value" => "[event][value]" 
+                               "event_severity" => "[zabbix][severity]"  
+                               "event_status" => "[zabbix][status]"  
+                               "host_name" => "[host][status]"                     
+                               "host_ip" => "[host][status]"            
+                               "host_id" => "[host][status]"   
+                               "event_date" => "[event][date]"
+                               "event_time" => "[event][time]"      
+                               "trigger_id" => "[zabbix][trigger][id]"
+                               "trigger_description" => "[zabbix][trigger][description]"
+							   "event_tags" => "[event][tags]"
+							}
+					 }
+                }
+             }
+		  }
+
         }
+		
 output {
   elasticsearch {
   
     #######elasticsearch + logstash:: HTTPS +  http basic authentication#######
 
     #hosts => ["https://elk-srv:9200"]
-    
+	
+    #cert must contain subjectAltName=DNS:localhost,IP:127.0.0.1
+    ##since logstash is installed on the same machise as ES, we could use:
+    #hosts => ["https://localhost:9200", "https://127.0.0.1:9200"]
+	
     #in case of multiple nodes (hostnames and their own IPs or aliases are allowed)
     #each endpoint must pass TLS certificate verification
     hosts => ["https://elk-srv:9200", "https://es_node1.internal.company.com:9200", "https://10.0.0.11:9200", "https://10.0.0.12:9200", "https://10.0.0.13:9200"]
@@ -855,6 +950,29 @@ output {
 
 #DLQ = dead letter queue, where logstash can put events that fail processing or indexing under configured conditions
 
+
+#-------------------------------------------------------------------
+#*creating a custom zabbix macro
+
+-----------------------------------------------
+JSON key              | Zabbix macro
+-----------------------------------------------
+url                   | https://10.0.0.11:8080
+event_id              | {EVENT.ID}
+event_name            | {EVENT.NAME}
+event_value           | {EVENT.VALUE}
+event_severity        | {EVENT.SEVERITY}
+host_name             | {HOST.NAME}
+host_ip               | {HOST.IP}
+host_id               | {HOST.ID}
+event_date            | {EVENT.DATE}
+event_time            | {EVENT.TIME}
+event_status          | {EVENT.STATUS}
+trigger_id            | {TRIGGER.ID}
+trigger_description   | {TRIGGER.DESCRIPTION}
+event_tags            | {EVENT.TAGSJSON}
+-----------------------------------------------
+#-------------------------------------------------------------------
 #===================================================================
 ##Bash
 
@@ -1359,10 +1477,16 @@ https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-mutate
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-split
 https://www.elastic.co/docs/reference/query-languages/esql/functions-operators/string-functions/split
 https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-csv
+https://www.elastic.co/docs/reference/logstash/plugins/plugins-inputs-http
+https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-date
+https://www.elastic.co/docs/reference/logstash/plugins/plugins-filters-mutate
+https://www.elastic.co/docs/reference/logstash/plugins/plugins-codecs-json
+https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/security-settings
 https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/managing_software_with_the_dnf_tool/assembly_installing-rhel-9-content_managing-software-with-the-dnf-tool
 https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/7/html/security_guide/configuring_complex_firewall_rules_with_the_rich-language_syntax
 https://docs.nginx.com/nginx/admin-guide/web-server/reverse-proxy
 https://docs.nginx.com/nginx/admin-guide/security-controls/terminating-ssl-http
+https://www.zabbix.com/documentation/8.0/en/manual/config/notifications/media/webhook
 https://nginx.org/en/docs/http/ngx_http_proxy_module.html
 https://nginx.org/en/docs/http/websocket.html
 https://blog.nginx.org/blog/pqc-nginx
