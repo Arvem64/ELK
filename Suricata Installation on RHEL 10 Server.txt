@@ -180,5 +180,11 @@ tail -f /var/log/suricata/fast.log
 #logs
 tail -f /var/log/suricata/eve.json
 
+
+#run
+suricata -c /etc/suricata/suricata.yaml -i ens160
+suricata -D -c /etc/suricata/suricata.yaml -i ens160
+
+https://suricata.io/download/
 https://docs.suricata.io/en/latest/install/rpm.html
 https://docs.suricata.io/en/latest/rules/index.html
