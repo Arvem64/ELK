@@ -246,7 +246,7 @@ systemctl enable --now httpd
 
 #access Zabbix web interface
 #https://SERVER-IP/zabbix
-https://10.0.10.50/zabbix
+https://10.0.0.50/zabbix
 #select the language
 
 #check PHP extensions and setting
