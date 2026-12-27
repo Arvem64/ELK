@@ -212,6 +212,7 @@ openssl x509 -in /etc/httpd/ssl/cert/zabbix-cert.crt  -noout -subject -issuer -d
 #-t cert_t = assign the cert file type
 #/etc/httpd/ssl(/.*)? = match the SSL directory and its contents 
 ###define SELinux file context
+#create a rule saying: files under /etc/httpd/ssl/ should have the cert_t label
 semanage fcontext -a -t cert_t "/etc/httpd/ssl(/.*)?"
 
 ##restorecon = apply the SELinux contexts* defined by policy to files
@@ -219,6 +220,7 @@ semanage fcontext -a -t cert_t "/etc/httpd/ssl(/.*)?"
 #-R = recursive
 #-v = verbose mode
 ###apply the SELinux context
+#apply that label to the existing files and directories
 restorecon -Rv /etc/httpd/ssl
 
 #check labels
@@ -269,7 +271,7 @@ Name Zabbix Server
 #default login credentials
 #Username = Admin + Password = zabbix
 
-check teh Zabbix server
+check the Zabbix server
 systemctl status zabbix-server
 systemctl status zabbix-agent2
 
