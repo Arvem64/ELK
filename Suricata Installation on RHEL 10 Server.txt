@@ -1,0 +1,184 @@
+Suricata Installation on RHEL 10 Server
+
+#update RHEL
+dnf update -y
+
+#install repo management tools
+#epel (extra packages for entreprise linux)= add epel repo config
+#epel-release = provide access to additional packages (add more packages)
+#dnf-plugins-core = provide additional DNF cmds including COPR repo management (add more tools)
+dnf install -y epel-release dnf-plugins-core
+
+#enable the OISF Suricata 8 repo
+#copr = manage copr repos
+#enable = enable a repo
+#@oisf/suricata-8.0 = repo maintained by the open information security foundation  
+dnf copr enable @oisf/suricata-8.0
+
+#install suricata
+dnf install -y suricata
+
+#verify
+suricata --build-info
+suricata --version
+rpm -qi suricata
+
+#identify the network interface
+#lo = ens160 up 10.0.10.22/24
+ip -br address
+
+#download and update detection rules
+suricata-update = download the emerging threat open ruleset
+suricata-update
+
+#verify that the rules have been installed
+#the main rules file = /var/lib/suricata/rules/suricata.rules
+ls -lh /var/lib/suricata/rules
+
+#update rules periodically
+suricata-update
+
+#configure suricata
+vi /etc/suricata/suricata.yml
+
+vars:
+address-groups:
+#internal network
+HOME_NET: "[192.168.0.0/16,10.0.0.0/8,172.16.0.0/12]"
+
+#everything outside the internal network
+EXTERNAL_NET: "!$HOME_NET"
+ 
+port-groups:
+HTTP_PORTS: "[80,443]"
+SHELLCODE_PORTS: "!80"
+ORACLE_PORTS: 1521
+
+#if a different SSH port is set, use its number 
+SSH_PORTS: 22
+
+DNP3_PORTS: 20000
+MODBUS_PORTS: 502
+FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+FTP_PORTS: 21
+
+outputs:
+#enable suricata's EVE logging system, which records security and network events
+- eve-log:
+
+#turn EVE logging on
+ enabled: yes
+ 
+ #write events to a normal JSON log file, rather than a Unix socket
+ filetype: regular
+ 
+ #output file's name
+ filename: eve.json
+types:
+ - alert:
+     tagged-packets: yes
+ - anomaly
+ #dns events = eve.json
+ #dns queries and responses (domain names, requested records, responses information)
+ - dns
+ 
+ #HTTP events = eve.json
+ #HTTP requets and responses (URLs, methods, hostnames, status codes)
+ - http
+ 
+ #TLS events = eve.json
+ #log TLS connection info including client/server details, TLS handshake metadata == certificates and SNI(Server Name Indication) and TLS version
+ - tls
+ #flow events = eve.json
+ #log network connections including source/destination IPs@, ports and connection duration
+ - flow 
+ 
+ #force suricata to identify file types using their contents rather than relying only on file extensions
+ - files:
+     #enable file-type identification using file magic
+     force-magic: yes
+	 
+ #log suricata performance statistics such as packets processed, dropped packets and resource usage	 
+ - stats:
+     #log cumulative statistics = suricata logs the overall statistics such as total packkets processed
+     totals: yes
+	 
+	 #disbale per-thread statistics = suricata does not log statistics separatley for each processing thread
+	 threads: no
+	 
+	 #disable interval/difference statistics = suricata does not the difference in statistics between reporting intervals
+     deltas: no	 
+
+host-os-policy:
+windows: []
+bsd: []
+bsd-right: []
+old-linux: []
+linux: [0.0.0.0/0]
+old-solaris: []
+solaris: []
+hpux10: []
+hpux11: []
+irix: []
+macos: []
+vista: []
+windows2k3: []
+
+default-rule-path: /var/lib/suricata/rules
+
+rule-files:
+#downloaded detection rules (suricata's built-i rules)
+- suricata.rules
+#custom detection rules
+#custom rules added in this file
+- local.rules
+#-----------------------------------------------
+#add a custom alert 
+
+#alert = generate an alert
+#icmp = inspect ICMP traffic
+#any any = any source IP and source port
+#$HOME_NET any = traffic destined for the protected network
+#msg = alert message 
+#itype:8 = ICMP Type 8 == echo reue
+#sid:1000001 = unique identifier for the rule
+#rev:1 = rule revision 1, if alert modified after set 2
+echo 'alert icmp any any -> $HOME_NET any (msg:"ICMP Type 8 detected == Echo Request (Ping)"; itype:8; sid:1000001;rev:1)' \
+>> /etc/suricata/rules/local.rules
+#-----------------------------------------------
+#===============================================
+#configure the monitoring interface
+
+#for startup parameters
+vi /etc/sysconfig/suricata 
+
+find "OPTIONS" and configure 
+#interface == ens160
+OPTIONS="-i ens160 --user suricata"
+
+#test the config before starting using suricata's built-in test signature
+#suricata = invoke the Suricata binary
+-T = run suricata in test mode (parsing the config file and loads all configured rule files to check for syntax errors, missing paths \
+or invalid variables then exits whitout sniffing live traffic)  
+-c = config file
+suricata -T -c /etc/suricata/suricata.yml
+
+#enable and start suricata
+systemctl enable --now suricata
+
+#check
+systemctl status suricata
+
+#check the logs
+journalctl -u suricata -f
+
+systemctl restart suricata
+
+#inspect alert
+tail -f /var/log/suricata/fast.log
+
+#logs
+tail -f /var/log/suricata/eve.json
+
+https://docs.suricata.io/en/latest/install/rpm.html
+https://docs.suricata.io/en/latest/rules/index.html
