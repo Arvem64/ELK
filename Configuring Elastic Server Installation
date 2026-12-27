@@ -575,7 +575,7 @@ systemctl restart nginx
 #client sends X25519 public key + ML-KEM-768 public key
 #server sends X25519 public key + a secret encrypted (encapsulated by) with the browser's ML-KEM-768 public key
 #both sides calculate: secret 1 = X25519 key exchange /secret 2 = decrypt the ML-KEM-768 secret with its corresponding private key  
-#final step: gluing secret 1 + secret 2 together and pass them through HKDF to generate 2 symmetric AES keys
+#final step: gluing secret 1 + secret 2 together and pass them through HKDF to generate 1 symmetric AES key (2 symmetric AES keys == both sides)
 
 #X25519 = classic part
 #quantum-safe* = is MLKEM768 part (encapsulation key), built math* that even a future quantum cannot solve
