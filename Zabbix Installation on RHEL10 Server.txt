@@ -131,6 +131,11 @@ systemctl status php-fpm
 systemctl status mariadb
 
 #------------------------------------------------------------------
+#enable HTTPS
+
+#install Apache'S SSl/TLS module which enable HTTPs requests
+dnf install mod_ssl openssl -y
+
 #generate an SSL self-signed cert (or CA signed cert)+ private key
 
 mkdir -p /etc/httpd/ssl/private
@@ -143,9 +148,6 @@ openssl req -x509 -noenc -days 365 -newkey ec -pkeyopt ec_paramgen_curve:prime25
 -subj "/C=US/ST=California/L=California/O=company/OU=IT/CN=Zabbix-Server-Internal-Company" \
 -addext "subjectAltName=DNS:zabbix-srv.internal.company.com,DNS:zabbix-srv,IP:10.0.0.50" \
 -addext "extendedKeyUsage=serverAuth" 
-
-#install Apache'S SSl/TLS module
-dnf install mod_ssl openssl -y
 
 #config Apache HTTPS
 vi /etc/httpd/conf.d/ssl.conf
