@@ -130,8 +130,8 @@ systemctl status httpd
 systemctl status php-fpm
 systemctl status mariadb
 
-#-------------------------------
-#generate an SSL self-signed cert + private key
+#------------------------------------------------------------------
+#generate an SSL self-signed cert (or CA signed cert)+ private key
 
 mkdir -p /etc/httpd/ssl/private
 mkdir -p /etc/httpd/ssl/cert
@@ -141,7 +141,7 @@ chmod 700 /etc/httpd/ssl/cert
 openssl req -x509 -noenc -days 365 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
 -keyout /etc/httpd/ssl/private/zabbix-key.key -out /etc/httpd/ssl/cert/zabbix-cert.crt \
 -subj "/C=US/ST=California/L=California/O=company/OU=IT/CN=Zabbix-Server-Internal-Company" \
--addext "subjectAltName=DNS:zabbix-srv.internal.company.com,DNS:zabbix-srv,IP:10.0.10.50" \
+-addext "subjectAltName=DNS:zabbix-srv.internal.company.com,DNS:zabbix-srv,IP:10.0.0.50" \
 -addext "extendedKeyUsage=serverAuth" 
 
 #install Apache'S SSl/TLS module
