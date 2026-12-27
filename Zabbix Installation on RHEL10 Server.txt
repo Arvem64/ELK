@@ -48,7 +48,7 @@ mariadb -u root -p
 create DATABASE zabbix CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 create USER 'zabbix'@'localhost' IDENTIFIED BY 'PASSWORD123!';
 
-#GRANT ALL PRIVILEGES = allow the Zabbix account full control over the zabbix DB (select, insert, update, delete, create, drrop and alter)
+#GRANT ALL PRIVILEGES = allow the Zabbix account full control over the zabbix DB (select, insert, update, delete, create, drop and alter)
 #zabbix.* = limit those permissions strictly to all tables(*) inside the zabbix DB
 #TO 'zabbix'@'localhost' = apply these permissions only to the user Zabbix when connecting directly from the same machine(localhost)
 GRANT ALL PRIVILEGES ON zabbix.* TO 'zabbix'@'localhost';
