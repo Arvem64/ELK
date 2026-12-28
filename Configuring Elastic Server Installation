@@ -8,21 +8,18 @@ node.name: node-1 #(it does not necessarily have to match the hostname)
 path.data: /var/lib/elasticsearch
 path.logs: /var/log/elasticsearch
 
-#network.host: 127.0.0.1 (default address) #(for example, in case of LAN, set to the server's private IP@ = 10.0.0.11, or \
-to 0.0.0.0 = listen on all available network interfaces)
+#network.host: 127.0.0.1 (default address) #(for example, in case of LAN, set to the server's private IP@ = 10.0.0.11, or to 0.0.0.0 = listen on all available network interfaces)
 #http.port: 9200
 
 #discovery.type: single-node #(in case of 1 node in the cluster)
 
 xpack.security.enabled: true #(to enable security features: auth, TLS enforcement, RBAC "Role-Based Access Control")
-xpack.security.http.ssl.enabled: true #(to encrypt the traffic between the clients (logstash-kibana-curl) and Elasticsearch, \
-it means Elasticsearch's REST API uses HTTPS instead of plain HTTP, it will be https://SERVER-IP@:9200) 
+xpack.security.http.ssl.enabled: true #(to encrypt the traffic between the clients (logstash-kibana-curl) and Elasticsearch, it means Elasticsearch's REST API uses HTTPS instead of plain HTTP, it will be https://SERVER-IP@:9200) 
 xpack.security.transport.ssl.enabled: true #(to encrypt the elasticsearch node-to-node communication)
 xpack.security.transport.ssl.verification_mode: full
 
-#full (default) = verify that the client's cert is signed by a trusted CA and the SAN match the hostname/IP being connected to 
-#certificate: an appropriate verification mode for transport if the cluster topology changes often, because transport certs are issued per-CA-trust rather \
-than matching hostname/IP for every node "full" (nodes get added/removed, so IPs change often), unless we have a stable DNS/hostnames per node.
+#full (default) = verify that the client's cert is signed by a trusted CA and the SAN matches the hostname/IP being connected to 
+#certificate: an appropriate verification mode for transport if the cluster topology changes often, because transport certs are issued per-CA-trust rather than matching hostname/IP for every node "full" (nodes get added/removed, so IPs change often), unless we have a stable DNS/hostnames per node.
 
 ************************************************************
 In case of multiple nodes, for load balancing and redundancy purposes (for example, 3 nodes 10.0.0.11, 10.0.0.12, 10.0.0.13 // subnet mask 255.255.255.0 -- The decimal equivalent /24):
@@ -46,9 +43,7 @@ sudo firewal-cmd --reload
 #(bootstrap --start-- the cluster using an initial set of master-eligible nodes, it means which nodes participate in creating the new cluster)
 cluster.initial_master_nodes: ["node-1", "node-2" , "node-3"]
 
-#!Important: after the cluster successfully formed for the first time, remove cluster.initial_master_nodes from the configuration. This setting is only meant for the very first bootstrap. \
-For the regular restarts, rolling updates or adding new nodes, leave it removed. With this misconfiguration, it may cause a Split-brain at the cluster management level. \
-Once this occurs, data loss happens in two ways:: Divergent Data: some clients will write data to "Cluster A" and others to "Cluster B" // Overwritten Cluster State: bootstrapping \
+#!Important: after the cluster successfully formed for the first time, remove cluster.initial_master_nodes from the configuration. This setting is only meant for the very first bootstrap. For the regular restarts, rolling updates or adding new nodes, leave it removed. With this misconfiguration, it may cause a Split-brain at the cluster management level. Once this occurs, data loss happens in two ways:: Divergent Data: some clients will write data to "Cluster A" and others to "Cluster B" // Overwritten Cluster State: bootstrapping \
 a new cluster and pointing to an existing data path, it can overwrite the cluster metadata on disk. The original indices and data mapping become invisible to Elasticsearch, rendering the existing data unrecoverable.
 
 discovery.seed_hosts: #(a string containing the addresses separated by commas, the default value for discovery.seed_hosts is ["127.0.0.1", "[::1]"])
@@ -98,10 +93,8 @@ tags: ["Suricata-logs"]
 
   parsers:
      ndjson:
-     keys_under_root: true # the keys (decoded JSON fields of the log line) are copied to the top level of the output document alongside message and @timestamp instead of \
-	 these fields get nested inside a json object, when parsing.
-     add_error_key: true # if JSON parsing encounters an error, Filebeat adds an error.message field to the event instead of silently dropping/pasing the raw line -- critical \
-	 for catching malformed log lines.
+     keys_under_root: true # the keys (decoded JSON fields of the log line) are copied to the top level of the output document alongside message and @timestamp instead of these fields get nested inside a json object, when parsing.
+     add_error_key: true # if JSON parsing encounters an error, Filebeat adds an error.message field to the event instead of silently dropping/pasing the raw line -- critical for catching malformed log lines.
 
 --------------------------------------------------------------------------------------------------------------------------------------
 #if you are still using the old configuration, you should allow deprecated use until jumping to 9.x at which point it will be fully removed:
@@ -391,8 +384,7 @@ sudo journalctl -u kibana -f
 ####alternative method to create its own http_ca cert:
 
 #Otherwise, run /usr/share/elasticsearch/bin/elasticsearch-certutil http
-#be sure you select N to "Generate a CSR" (Certificate signing request to be sent to a trusted external or internal CA for signing) to generate a CRT instead, and Y to \
-"using an existing CA" if you already created a CA for your cluster, when prompting
+#be sure you select N to "Generate a CSR" (Certificate signing request to be sent to a trusted external or internal CA for signing) to generate a CRT instead, and Y to "using an existing CA" if you already created a CA for your cluster, when prompting
 #it's recommended by Elastic to use the existing HTTP_CA certificate
 ##-------------------------------------------------------------------------------
 ##-------------------------------------------------------------------------------
@@ -546,17 +538,12 @@ http {
          
          #this preserves the client IP through proxy chain, it means, keep any existing X-Forwarded-For and add the current client's @IP:
  	     ##if there is no proxy/load balancer before nginx, the X-Forwarded-For forwarded to kibana stays the same as the X-Real-IP:
-         ##if there is a proxy/load balancer before nginx, and e.g., its IP@=192.168.2.5 & the remote machine 10.0.0.22, the X-Real-IP then will turn into 192.168.2.5\
-		 (because it will be the remote IP@ to nginx -linked directly to it-) and it will be appended in the right side of the header by nginx where the original client IP 10.0.0.22 \
-		 is already stored. So, X-Forwarded-For = 10.0.0.22, 192.168.2.5 will be passed to kibana :
-       	 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+         ##if there is a proxy/load balancer before nginx, and e.g., its IP@=192.168.2.5 & the remote machine 10.0.0.22, the X-Real-IP then will turn into 192.168.2.5 (because it will be the remote IP@ to nginx -linked directly to it-) and it will be appended in the right side of the header by nginx where the original client IP 10.0.0.22 is already stored. So, X-Forwarded-For = 10.0.0.22, 192.168.2.5 will be passed to kibana : proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
 	     #protocol fowarded to kibana:: $scheme= https
          proxy_set_header X-Forwarded-Proto $scheme;
 
-         #forward the connection upgrade to kibana = did the client ask to upgrade the connection to "$http_upgrade = Websocket" instead of keeping it a normal HTTP (this protocol allows \
-		 the server to push information to the browser without this later repeatedly asking, unlike the HTTP protocol, the server waits for the client's request and the connection terminates \
-		 when the server sends the response = both can send data to each other):
+         #forward the connection upgrade to kibana = did the client ask to upgrade the connection to "$http_upgrade = Websocket" instead of keeping it a normal HTTP (this protocol allows the server to push information to the browser without this later repeatedly asking, unlike the HTTP protocol, the server waits for the client's request and the connection terminates when the server sends the response = both can send data to each other):
          proxy_set_header Upgrade $http_upgrade;
 
 	     #forward the "Upgrade" value of the previous line to kibana:
