@@ -1,0 +1,53 @@
+SNMP Config
+
+!Cisco OS/Cisco OS XE
+!SNMP could be config on any network device that support SNMP and need to be monitored
+!161/UDP == Polling /responses
+!162/UDP == Traps
+!polling = server request CPU. memory, interface and traffic statistics
+!traps = switch sends alerts when configured events occur
+
+!permit only the monitoring server
+SW(config) #ip access-list standard SNMP-MANAGERS
+SW(config-std-nacl) #permit host 10.1.1.50
+SW(config-std-nacl) #exit
+
+!configure read-only SNMP access
+!community string = shared password that allows a monitoring server to communicate with a network device using SNMPv2c
+community Cisco123! = server uses it to autenticate its SNMP requests (included in the sending packets)
+!RO = read only
+!the monitoring server can retrieve information from the switch but cannot modify SNMP-accessible settings
+SW(config) #snmp-server community Cisco123! RO SNMP-MANAGERS
+
+!configure the notification destination
+!snmp-server host = specify where SNMP notifications should be sent
+!10.1.1.50 = IP@ of the monitoring server
+!use SNMP version 2c
+!Cisco123! = community string (password) used for SNMP notifications
+SW(config) #snmp-server host 10.1.1.50 version 2c Cisco123!
+
+!enable SNMP notifications globally for supported notification types (e.g. interface status changes, etc)
+SW(config) #snmp-server enable traps
+
+!enable interface link-status notifications == enable interface notifications globally
+SW(config) #interface range GigabitEtherent 0/1-48
+
+!tells the selected interfaces to send an SNMP alert whenever their link changes state (UP or DOWN) 
+SW(config-if-range) #snmp trap links-status
+SW(config-if-range) #end
+
+!verification
+
+!display general SNMP statistics
+SW #show snmp
+
+!display config SNMP notification destinations
+SW #show snmp host
+
+!display config SNMP community srings and associated access permissions
+SW #show snmp community
+
+SW #show running-config | include snmp
+
+!display the ACL and its matching perrmit entries
+SW #show access-lists SNMP-MANAGERS
