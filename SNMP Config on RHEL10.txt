@@ -7,7 +7,6 @@ SNMP Server configuration RHEL10
 #notifications = cisco switch sends traps using community cisco123!!, RHEL receives and logs them == UDP 162 (Switch -> RHEL)
 
 #polling config
-
 #refresh metadata
 dnf makecache
 
@@ -37,7 +36,7 @@ snmpwalk -v2c -c 'cisco123!' 10.1.1.2 system
 
 #configure RHEL to receive SNMP traps
 
-0.vi /etc/snmp/snmptrapd.conf
+vi /etc/snmp/snmptrapd.conf
 
 #accept and log traps only from the cisco switch
 #authCommunity = authorize incoming SNMPv1/v2c notifications
