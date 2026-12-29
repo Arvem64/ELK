@@ -1,0 +1,73 @@
+Install Syslog Server config on RHEL10
+
+#check whether rsyslog is installed 
+rpm -q rsyslog
+
+#install rsyslog
+dnf install rsyslog -y
+
+#enable rsyslog at boot
+systemctl enable rsyslog
+
+#start rsyslog
+systemctl start rsyslog
+
+#check status
+systemctl status rsyslog
+
+#config rsyslog to receive remote messages 
+
+vi /etc/rsyslog.conf
+
+#----------------------------------------------------
+#load UDP module
+module(load="imudp")
+
+#listen for remote syslog messages on UDP port 514
+input(type"imudp" port="514")
+
+#store remote Syslog messages
+if ($fromhost-ip == '10.0.10.1')then {
+    action(type="omfile" file="/var/log/remote-syslog.log")
+    stop
+}
+
+#config firewall
+
+firewall-cmd --permanent --add-port=514/udp
+firewall-cmd --reload
+
+firewall-cmd --list-ports
+
+systemctl restart rsyslog
+systemctl status rsyslog
+
+ss -plntu | grep 514
+
+tail -f /var/log/remote-syslog.log
+
+#=====================================================
+#rsyslog modules:
+
+#module = rsyslog instruction to manage a module
+#load = tells rsyslog to load the module
+#imudp = input module UDP == name of the module
+#514 = standard syslog UDP port
+#lo1 == 10.0.10.1 = the monitored router (client)
+#rsyslog host located at 10.0.10.253
+#\$fromhost-ip = rsyslog property containing the sender's IP@
+#action = tells rsyslog what to do with the message
+#omfile = output module for writing messages to files == write received messages to a file
+#file = specify the destination
+#stop = prevent further processing of these messages (stop processing the current message)
+#=====================================================
+#-----------------------------------------------------
+Install Syslog Server config (Ubuntu)
+
+apt update
+apt install rsyslog -y
+systemctl enable rsyslog
+systemctl start rsyslog
+
+#check
+tail -f /var/log/rsyslog
