@@ -24,6 +24,9 @@ Router1(config-line)# logging synchronous
 Router1(config-line)# exec-timeout 0 30
 Router1(config-line)# exit
 
+!-------------------------------------------------------
+!Rsyslog config 
+
 !create a logical interface
 Router(config) #interface loopback 1
 Router(config-if) #ip address 10.0.10.1 255.255.255.255
@@ -50,6 +53,8 @@ Router1(config) #logging source-interface loopback1
 
 !enable timestamps, if supported
 Router1(config) #service timestamps log datetime msec
+
+!--------------------------------------------------------------------
 
 !ACL = only permit 10.0.10.25 - *.29 (static IPs' range) to remotely connecting to the router
 !use permit 10.0.10.* or permit host 10.0.10.* interchangeably
