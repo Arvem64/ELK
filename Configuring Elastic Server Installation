@@ -1294,8 +1294,8 @@ sudo chmod 644 /etc/pki/tls/certs/nginx_identity/nginx_identity.crt
 #add all the passphrases needed and encrypt them once (nginx_pass + zabbix-nginx_pass)
 #save the passphrases to a file
 #sh -c = tells the shel to interpret and exec teh following string as a command
-#unmask 077 = remove (rwx) permissions to group and other
-sh -c 'unmask 077 
+#umask 077 = remove (rwx) permissions to group and other
+sh -c 'umask 077 
 openssl rand -base64 32 >/etc/nginx/nginx_tls_passphrase.txt
 openssl rand -base64 32 >>/etc/nginx/nginx_tls_passphrase.txt
 openssl rand -base64 32 >>/etc/nginx/nginx_tls_passphrase.txt
