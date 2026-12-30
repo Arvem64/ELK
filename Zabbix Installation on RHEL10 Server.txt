@@ -279,14 +279,6 @@ tail -f /var/log/zabbix/zabbix_server.log
 tail -f /var/log/zabbix/zabbix_agent2.log
 ss -plntu | grep -E '10050|10051|443'
 
-https://www.zabbix.com/documentation/8.0/en/manual/installation
-https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages
-#if apache
-https://www.zabbix.com/download?zabbix=8.0&os_distribution=alma_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=apache
-#if Nginx
-https://www.zabbix.com/download?zabbix=8.0&os_distribution=red_hat_enterprise_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=nginx
-
-
 #*********************************************************
 #generate an SSL CA signed cert + private key using P-256
 
@@ -334,3 +326,10 @@ sudo ln -s /etc/pki/tls/certs/nginx_identity-cert.crt /etc/pki/tls/certs/zbx-ngi
 
 #DNS:localhost
 sudo ln -s /etc/pki/tls/certs/kibana_identity-cert.crt /etc/pki/tls/certs/zbx-nginx-logstash_identity-cert.crt
+
+https://www.zabbix.com/documentation/8.0/en/manual/installation
+https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages
+#if apache
+https://www.zabbix.com/download?zabbix=8.0&os_distribution=alma_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=apache
+#if Nginx
+https://www.zabbix.com/download?zabbix=8.0&os_distribution=red_hat_enterprise_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=nginx
