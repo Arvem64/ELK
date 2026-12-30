@@ -290,7 +290,7 @@ https://www.zabbix.com/download?zabbix=8.0&os_distribution=red_hat_enterprise_li
 #*********************************************************
 #generate an SSL CA signed cert + private key using P-256
 
-#browsing https://elk-srv/zabbix-events or https://zabbix-srv.internal.company.com/zabbix-events
+#browsing https://elk-srv/ or https://zabbix-srv.internal.company.com/
 		
 openssl genpkey -algorithm EC -pkeyopt en_paramgen_curve:prime256v1 \
 -aes-256-cbc -out /etc/pki/private/zabbix-nginx_identity_frontend.key		
