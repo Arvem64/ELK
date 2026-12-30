@@ -714,8 +714,7 @@ input {
 			##2- zabbix server processes triggers and events
             ##3- zabbix server executes the webhook javascript* (see below :*creating a custom zabbix macro) and sends the HTTP POST to logstash
             ##4- logstash receives the event and forwards it to elasticsearch	
-            #use IP@ on which logstash listens (if logstash is installed on the same machine as zabbix server = use localhost,\
-			otherwise, use logstash's LAN IP@ or 0.0.0.0 to listen on all ipv4 interfaces)			
+            #use IP@ on which logstash listens (if logstash is installed on the same machine as zabbix server = use localhost, otherwise, use logstash's LAN IP@ or 0.0.0.0 to listen on all ipv4 interfaces)			
 			host => "0.0.0.0"
 			#TCP port receiving HTTP requests (belongs to logstash not Apache)
 			##communication == encrypted
@@ -885,7 +884,7 @@ output {
     #hosts => ["https://elk-srv:9200"]
 	
     #cert must contain subjectAltName=DNS:localhost,IP:127.0.0.1
-    ##since logstash is installed on the same machise as ES, we could use:
+    ##since logstash is installed on the same machine as ES, we could use:
     #hosts => ["https://localhost:9200", "https://127.0.0.1:9200"]
 	
     #in case of multiple nodes (hostnames and their own IPs or aliases are allowed)
