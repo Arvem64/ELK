@@ -327,7 +327,7 @@ openssl x509 -req -in zabbix-nginx_identity_p256.csr \
 
 #the passphrase is already added to the file: /etc/nginx/nginx_tls_passphrase.txt (see Configuring Elastic Server Installation::#*Passphrase file permissions and ownership:)	
 #--------------------------------------------------------------------------------------
-#in case of usig RSA key and creating symbolic links to them:
+#in case of usig RSA key and creating their symbolic links:
 
 #DNS:zabbix-srv.internal.company.com
 sudo ln -s /etc/pki/tls/certs/nginx_identity-cert.crt /etc/pki/tls/certs/zbx-nginx_identity-cert.crt
