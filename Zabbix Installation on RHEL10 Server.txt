@@ -325,7 +325,7 @@ openssl x509 -req -in zabbix-nginx_identity_p256.csr \
 -CAcreateserial -out /etc/pki/cert/zabbix-nginx_identity_p256.crt \
 -days 365 -sha256 -extfile logstash-zabbix-nginx.ext -extensions v3_server
 
-#the passphrase is already added to the file: /etc/nginx/nginx_tls_passphrase.txt	
+#the passphrase is already added to the file: /etc/nginx/nginx_tls_passphrase.txt (see Configuring Elastic Server Installation::#*Passphrase file permissions and ownership:)	
 #--------------------------------------------------------------------------------------
 #in case of usig RSA key and creating symbolic links to them:
 
