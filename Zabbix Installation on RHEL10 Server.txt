@@ -285,3 +285,45 @@ https://www.zabbix.com/documentation/8.0/en/manual/installation/install/packages
 https://www.zabbix.com/download?zabbix=8.0&os_distribution=alma_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=apache
 #if Nginx
 https://www.zabbix.com/download?zabbix=8.0&os_distribution=red_hat_enterprise_linux&os_version=10&components=server_frontend_agent_2&db=mysql&ws=nginx
+
+
+#*********************************************************
+#generate an SSL CA signed cert + private key using P-256
+
+#browsing https://elk-srv/zabbix-events or https://zabbix-srv.internal.company.com/zabbix-events
+		
+openssl genpkey -algorithm EC -pkeyopt en_paramgen_curve:prime256v1 \
+-aes-256-cbc -out /etc/pki/private/zabbix-nginx_identity_frontend.key		
+
+chmod 600 /etc/pki/private/zabbix-nginx_identity_frontend.key
+chown root:root /etc/pki/private/zabbix-nginx_identity_frontend.key
+
+openssl req -new -key zabbix-nginx_identity_frontend.key -out zabbix-nginx_identity_frontend-csr.csr \
+-subj "/C=US/ST=California/L=California/O=Company/OU=IT/CN=Zabbix-Server"
+
+openssl x509 -req -in zabbix-nginx_identity_frontend-csr.csr \
+-CA /etc/nginx/certs/Internal_Elastic-CA-cert.crt \
+-CAkey /etc/nginx/certs/Internal_Elastic-CA-key.key \
+-CAcreateserial -out /etc/pki/cert/zabbix-nginx_identity_frontend.crt \
+-days 365 -sha256 -extfile logstash-zabbix-nginx-frontend.ext -extensions v3_server
+
+#------------------------------------------------------------------------------
+#cert + pivate key for == https://localhost:8080 or  https://127.0.0.1:8080  
+
+openssl genpkey -algorithm EC -pkeyopt en_paramgen_curve:prime256v1 \
+-aes-256-cbc -out /etc/pki/private/zabbix-nginx_identity_p256.key
+
+chmod 600 /etc/pki/private/zabbix-nginx_identity_p256.key
+chown root:root /etc/pki/private/zabbix-nginx_identity_p256.key
+
+openssl req -new -key zabbix-nginx_identity_p256.key -out zabbix-nginx_identity_p256-csr.csr \
+-subj "/C=US/ST=California/L=California/O=Company/OU=IT/localhost"
+
+openssl x509 -req -in zabbix-nginx_identity_p256.csr \
+-CA /etc/nginx/certs/Internal_Elastic-CA-cert.crt \
+-CAkey /etc/nginx/certs/Internal_Elastic-CA-key.key \
+-CAcreateserial -out /etc/pki/cert/zabbix-nginx_identity_p256.crt \
+-days 365 -sha256 -extfile logstash-zabbix-nginx.ext -extensions v3_server
+
+#the passphrase is already added to the file: /etc/nginx/nginx_tls_passphrase.txt	
+#--------------------------------------------------------------------------------------
