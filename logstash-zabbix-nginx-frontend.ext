@@ -1,0 +1,9 @@
+[ v3_server]
+
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName=DNS:zabbix-srv.internal.company.com,DNS:elk-srv
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+
