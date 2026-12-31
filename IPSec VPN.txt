@@ -1,0 +1,351 @@
+!IKEv2
+
+!Site-to-Site IPsec VPN
+port = 500/UDP
+
+!R1 G0/0/1 = 10.10.1.1/24 (LAN @)
+!R1 G0/0/0 = 64.100.0.2/30 (VPN peer R1)
+!R2 - ISP G0/0/0 = 64.100.0.1/30
+!R2 - ISP G0/0/1 = 64.100.1.1/30
+!R3 G0/0/1 = 10.10.5.1/24 (LAN @)
+!R3 G0/0/0 = 64.100.1.2/30 (VPN peer R3)
+!pre-shared key (PSK) = a secret password that both VPN routers know before establishing the VPN
+!pre-shared key = Kv!vR9#xL2@pT8$kW5&zN4^cF6*H1jB
+
+IKEv2 = two people verifying each other's identity and agreeing on a secure communication method
+Security Association (SA) = established through the two IPsec VPN negotiation phases + SA lifetime + SA lookup identifiers (SPI, destination IP and protocol) 
+IPsec = the secure communication channel carrying their actual information
+SPI = security parameter index = 32-bit tag inside IPsec header that tells a gateway which Security Association (and therefore which encryption/decryption rules) to use for a packet
+IPsec sequence number == an increasing counter placed in Auth header (AH) and Encapsulation Security Association (SA) to stop replay attacks and track packet order per SA
+
+!---------------------------------------
+!phase 1 == IKEv2 == IE SA
+
+!establish trust and negotiate security
+!!identify the remote router 
+!!auth both routers using the PSK
+!!agree on encryption and integrity algorithms
+!!perform Diffie-Hellman key exchange
+!!establish the IKE SAs
+
+!*****************************
+!phase 2 == IPsec == IPsec SAs (R1 -> R3 = IPsec SA / R3 -> R1 = IPsec SA)
+
+!protect actual network traffic
+!!select traffic using an ACL
+!!agree on ESP encryption parameters
+!!establish IPsec SAs
+!!encrypt and auth the LAN traffic
+
+!---------------------------------------
+!R1 config
+
+Router(config) #hostname R1
+
+R1(config) #interface G0/0/0
+R1(config-if) #description WAN-to-ISP-R2
+R1(config-if) #ip address 64.100.0.2 255.255.255.252
+R1(config-if) #no shutdown
+R1(config-if) #exit
+
+R1(config) #interface G0/0/1
+R1(config-if) #description LAN-NETWORK-R1
+R1(config-if) #ip address 10.10.1.1 255.255.255.0
+R1(config-if) #no shutdown
+R1(config-if) #exit
+
+!----------------------------------
+!R1: config IKEv2 phase 1 proposal
+
+!an IKEv2 proposal is a collection of supported cryptographic algorithms that R1 offers to R3 
+!create a named IKEv2 proposal
+R1(config) #crypto ikev2 proposal MODERN-PROPOSAL
+
+!use AES with a 256-bit key to encrypt IKE negotiation messages
+R1(config-ikev2-proposal) #encryption aes-cbc-256
+
+!use SHA-256-based integrity protection for IE messages (detect unauthorized modifications to IKE messages)
+R1(config-ikev2-proposal) #integrity sha256
+
+!specify the Diffie-Hellman key exchange group 
+!use elliptic-curve Diffie-Hellman group 19 (allow R1 and R3 to independently derive a shared secret over untrusted network)
+R1(config-ikev2-proposal) #group 19
+R1(config-ikev2-proposal) #exit
+
+!---------------------------------------------
+!config the IKEv2 policy
+
+!create a crypto policy
+!determine which proposal can be used when an incoming IKEv2 negotiation matches the specified the specified conditions
+R1(config) #crypto ikev2 policy MODERN-POLICY
+
+!allow matching regardless of front-door VRF
+!FVRF = identify the VRF (routing table) used to reach the remote VPN peer through the WAN interface
+!any = the policy is not restricted to one particular front-door VRF
+!!match fvrf any == IKEv2 doesn't care of which Front-Door VRF is used to reach the remote VPN peer:
+!!!if VPN peer "64.100.1.2" reachable through the global routing table => can match and becomes the FVRF
+!!!if VPN peer reachable through VRF "VRF-TABLE-NAME" => can match and becomes FVRF
+!!if no VRFs defined => the global routing table is used
+R1(config-ikev2-policy) #match fvrf any
+
+!select this policy for the specified local WAN address
+!use this IKEv2 policy when the local VPN endpoint address is 64.100.0.2
+!local = this router == R1: tells R1 to use this local IP@ when matching the policy
+!it matches incoming IKE traffic whose destination IP is R1's local WAN@ =64.100.0.2
+R1(config-ikev2-policy) #match address local 64.100.0.2
+
+!associate the security proposal with the policy 
+!use this proposal when the policy match == destination is the interface 64.100.0.2
+R1(config-ikev2-policy) #proposal MODERN-PROPOSAL
+R1(config-ikev2-policy) #exit
+
+!------------------------------------------------
+!config the IKEv2 keyring
+
+!create a keyring
+!a keyring is where we define the authentication secret associated with a remote VPN peer
+R1(config) #crypto ikev2 keyring VPN-KEYRING
+
+!create an entry for remote router R3 == local descriptive name
+R1(config-ikev2-keyring) #peer R3
+
+!identify R3's WAN address = identify the remote VPN gateway
+R1(config-ikev2-keyring-peer) #address 64.100.1.2
+
+!config the shared secret used to authenticate that peer
+R1(config-ikev2-keyring-peer) #pre-shared-key Kv!vR9#xL2@pT8$kW5&zN4^cF6*H1jB
+R1(config-ikev2-keyring-peer) #exit
+
+!------------------------------------------------
+!config the IKEv2 profile
+
+!create an IKEv2 profile 
+!the IKEv2 profile defines how the router identifies and authenticates the remote peer
+R1(config) #crypto ikev2 profile VPN-PROFILE
+
+!match the remote peer's identity to R3's IP@
+!tells R1 to match the remote peer's IKE identity against the specified IP@ 
+R1(config-ikev2-profile) #match identity remote address 64.100.1.2 255.255.255.255
+
+!expect R3 to authenticate using the shared secret
+R1(config-ikev2-profile) #authentication remote pre-share
+
+!R1 also authenticates using the shared secret
+R1(config-ikev2-profile) #authentication local pre-share
+
+!associate the keyring with the profile
+R1(config-ikev2-profile) #keyring local VPN-KEYRING
+R1(config-ikev2-profile) #exit
+
+!-------------------------------------------------
+!-------------------------------------------------
+!-------------------------------------------------
+!config IPsec phase 2
+/
+!crypto ipsec transform-set = create the IPsec protection parameters
+!transform set = define how IPsec proctects the data when it travels through the VPN
+!MODERN-SET = name of the transform set == set of security rules
+!esp-gcm 256 = use ESP with AES-256-GCM encryption and authentication
+!tells IPsec to use ESP with AES-256-GCM to encrypt and auth the data
+R1(config) #crypto ipsec transform-set MODERN-SET esp-gcm 256
+
+!mode tunnel = specify tunnel mode where supported == protect the entire original IP packet, including its original IP header
+!mode transport = encrypt only the payload
+R1(cfg-crypto-trans) #mode tunnel
+R1(cfg-crypto-trans) #exit
+
+!-------------------------------------------------
+!config the traffic ACL
+
+R1(config) #ip access-list extended VPN-TRAFFIC
+
+!10.10.1.0/24 = source
+!10.10.5.0/24 = destination
+!permit ip = select traffic between the two LANs for IPsec protection
+R1(config-ext-nacl) #permit ip 10.10.1.0 0.0.0.255 10.10.5.0 0.0.0.255
+R1(config-ext-nacl) #exit
+
+!-------------------------------------------------
+!config PFS 
+
+!Perfect Forward Secrecy (PFS) = it requests a fresh Diffie-Hellman exchange when negotiating new IPsecs SAs
+!PFS = make sure that the new IPsec session keys are generated using a fresh Diffie-Hellman exchange rather than relying on previously established keying material 
+
+!create crypto map entry 10
+!it creates a VPN rule that tells the router how to build an IPsec tunnel to a remote router
+!10 == identify this particular VPN rule (allow creating additional rules under the same crypto map)
+!create a vpn rule called VPN-MAP/ sequence number 10
+R1(config) #crypto map VPN-MAP 10 ipsec-isakmp
+
+!specify R3's WAN IP@
+!tells R1 which router to connect to (the remote VPN router)
+!set peer = where to send VPN traffic (R3)
+R1(config-crypto-map) #set peer 64.100.1.2
+
+!select the IPsec encryption parameters
+!set transform-set = how to encrypt the traffic
+!tells R1 how to encrypt and protect the VPN traffic
+R1(config-crypto-map) #set transform-set MODERN-SET
+
+!enable PFS using group 19
+!set pfs = whether to use fresh DH key exchange
+!tells R1 to use fresh DH key exchange for new IPsec keys (PFS)
+R1(config-crypto-map) #set pfs group19
+
+!----------------------------------------------------
+!associate the IKEv2 profile
+
+!set ikev2-profile = how to auth the VPN peer
+!how to auth the VPN peer
+!tells R1 which IKEv2 profile to use when negotiating the VPN
+R1(config-crypto-map) #set ikev2-profile VPN-PROFILE
+
+!Associate the traffic ACL
+!match address = which LAN traffic must be encrypted
+!tells R1 which traffic should go through the VPN,based on the ACL 
+R1(config-crypto-map) #match address VPN-TRAFFIC
+R1(config-crypto-map) #exit
+
+!apply the crypto map to the WAN interface
+R1(config) #interface g0/0/0 
+
+!apply the VPN rules to this interface
+R1(config-if) #crypto map VPN-MAP
+R1(config-if) #exit
+
+!-------------------------------------------------
+!configure routing
+
+R1(config) #ip route 0.0.0.0 0.0.0.0 64.100.0.1
+
+!====================================================
+!config R2 - ISP 
+ 
+Router(config) #hostname R2
+
+R2(config) #interface G0/0/0 
+R2(config-if) #ip address 64.100.0.1 255.255.255.252
+R2(config-if) #no shutdown
+R2(config-if) #exit
+
+R2(config) #interface G0/0/1
+R2(config-if) #ip address 64.100.1.1 255.255.255.252
+R2(config-if) #no shutdown
+R2(config-if) #exit
+
+!======================================================
+!config R3
+
+Router(config) #hostname R3
+
+R3(config) #interface G0/0/0 
+R3(config-if) #description WAN-to-ISP-R2
+R3(config-if) #ip address 64.100.1.2 255.255.255.252
+R3(config-if) #no shutdown
+R3(config-if) #exit
+
+R3(config) #interface G0/0/1
+R3(config-if) #description LAN-NETWORK-R3
+R3(config-if) #ip address 10.10.5.1 255.255.255.0
+R3(config-if) #no shutdown
+R3(config-if) #exit
+
+!----------------------------------
+!R3: config IKEv2 phase 1 proposal
+
+R3(config) #crypto ikev2 proposal MODERN-PROPOSAL
+R3(config-ikev2-proposal) #encryption aes-cbc-256
+R3(config-ikev2-proposal) #integrity sha256
+R3(config-ikev2-proposal) #group 19
+R3(config-ikev2-proposal) #exit
+
+!---------------------------------------------
+!config the IKEv2 policy
+
+R3(config) #crypto ikev2 policy MODERN-POLICY
+R3(config-ikev2-policy) #match fvrf any
+R3(config-ikev2-policy) #match address local 64.100.1.2
+R3(config-ikev2-policy) #proposal MODERN-PROPOSAL
+R3(config-ikev2-policy) #exit
+
+!------------------------------------------------
+!config the IKEv2 keyring
+
+R3(config) #crypto ikev2 keyring VPN-KEYRING
+R3(config-ikev2-keyring) #peer R1
+R3(config-ikev2-keyring-peer) #address 64.100.0.2
+R3(config-ikev2-keyring-peer) #pre-shared-key Kv!vR9#xL2@pT8$kW5&zN4^cF6*H1jB
+R3(config-ikev2-keyring-peer) #exit
+
+!------------------------------------------------
+!config the IKEv2 profile
+
+R3(config) #crypto ikev2 profile VPN-PROFILE
+R3(config-ikev2-profile) #match identity remote address 64.100.0.2 255.255.255.255
+R3(config-ikev2-profile) #authentication remote pre-share
+R3(config-ikev2-profile) #authentication local pre-share
+R3(config-ikev2-profile) #keyring local VPN-KEYRING
+R3(config-ikev2-profile) #exit
+
+!-------------------------------------------------
+!-------------------------------------------------
+!-------------------------------------------------
+!config IPsec phase 2
+
+R3(config) #crypto ipsec transform-set MODERN-SET esp-gcm 256
+R3(cfg-crypto-trans) #mode tunnel
+R3(cfg-crypto-trans) #exit
+
+!-------------------------------------------------
+!config the traffic ACL
+
+R3(config) #ip access-list extended VPN-TRAFFIC
+
+!10.10.5.0/24 = source
+!10.10.1.0/24 = destination
+!permit ip = select traffic between the two LANs for IPsec protection
+R3(config-ext-nacl) #permit ip 10.10.5.0 0.0.0.255 10.10.1.0 0.0.0.255
+R3(config-ext-nacl) #exit
+
+!-------------------------------------------------
+!config PFS 
+
+R3(config) #crypto map VPN-MAP 10 ipsec-isakmp
+R3(config-crypto-map) #set peer 64.100.0.2
+R3(config-crypto-map) #set transform-set MODERN-SET
+R3(config-crypto-map) #set pfs group19
+
+!----------------------------------------------------
+!associate the IKEv2 profile
+
+R3(config-crypto-map) #set ikev2-profile VPN-PROFILE
+R3(config-crypto-map) #match address VPN-TRAFFIC
+R3(config-crypto-map) #exit
+R3(config) #interface g0/0/0 
+R3(config-if) #crypto map VPN-MAP
+R3(config-if) #exit
+
+!-------------------------------------------------
+!configure routing
+
+R3(config) #ip route 0.0.0.0 0.0.0.0 64.100.1.1
+
+!-------------------------------------------------
+!verification
+
+PC1> ping 10.10.5.10
+
+R1 #show crypto ikev2 proposal
+R1 #show crypto ikev2 policy
+R1 #show crypto ikev2 profile
+R1 #show crypto ikev2 sa
+R1 #show crypto ipsec transform-set
+R1 #show crypto ipsec sa
+R1 #show crypto session detail
+R1 #show access-lists VPN-TRAFFIC
+R1 #show ip route
+R1 #show ip interface brief
+R1 #show running-config | section crypto
+
+https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m_sec-cfg-ikev2-flex.html
+https://www.cisco.com/c/en/us/td/docs/routers/ios-xe/security-vpn/security-vpn/m_sec-cfg-vpn-ipsec-0.html
