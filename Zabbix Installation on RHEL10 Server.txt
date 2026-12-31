@@ -171,11 +171,14 @@ add the following:
 	SSLEngine on
 	
 	#public cert
-	SSlCertificateFile /etc/httpd/ssl/cert/zabbix-cert.crt
+	SSLCertificateFile /etc/httpd/ssl/cert/zabbix-cert.crt
 	
 	#private key
-	SSlCertificateKeyFile /etc/httpd/ssl/private/zabbix-key.key
+	SSLCertificateKeyFile /etc/httpd/ssl/private/zabbix-key.key
    
+    #passphrase == in case of using the CA signed cert+encrypted private key
+    SSLPassPhraseDialog exec:/etc/httpd/scripts/get-zabbix-passphrase
+     
 </VirtualHost>
 
 #**when accessing https://zabbix-srv.internal.company.com/
@@ -199,7 +202,38 @@ chmod 600 /etc/httpd/ssl/private/zabbix-key.key
 openssl s_client -connect zabbix-srv.internal.company.com:443 -servername zabbix-srv.internal.company.com
 openssl x509 -in /etc/httpd/ssl/cert/zabbix-cert.crt  -noout -subject -issuer -dates -ext subjectAltName
 
-#-----------------------------
+#**************************************************
+#create the password retrieval script
+
+chmod 700 /etc/httpd/scripts/
+chmod 700 /etc/httpd/secure/
+chown root:root /etc/httpd/scripts/get-zabbix-passphrase
+
+openssl ran -base64 32> /etc/httpd/secure/zabbix-key-passphrase.txt
+systemd-creds encrypt /etc/httpd/secure/zabbix-key-passphrase.txt \
+/etc/httpd/secure/zabbix-key-passphrase.cred
+
+chmod 600 /etc/httpd/secure/zabbix-key-passphrase.cred
+chown root:root /etc/httpd/secure/zabbix-key.cred
+
+#======================================================================
+#Bash
+#!/bin/bash
+#plaintext passphrase retrieval
+#write the following to the file /etc/httpd/scripts/get-zabbix-passphrase:
+
+/usr/bin/systemd-creds decrypt /etc/httpd/secure/zabbix-key-passphrase.cred -
+
+#=====================================================================
+#compare files 
+
+systemd-creds decrypt /etc/httpd/secure/zabbix-key-passphrase.cred - | cmp - \
+/etc/httpd/secure/zabbix-key-passphrase.txt
+
+#generate the private key before removing this file 
+rm -f /etc/httpd/secure/zabbix-key-passphrase.txt
+
+#---------------------------------------------------------
 #config SELinux
 
 #if semanage unavailable
@@ -284,8 +318,9 @@ ss -plntu | grep -E '10050|10051|443'
 
 #browsing https://elk-srv/ or https://zabbix-srv.internal.company.com/
 		
-openssl genpkey -algorithm EC -pkeyopt en_paramgen_curve:prime256v1 \
--aes-256-cbc -out /etc/pki/private/zabbix-nginx_identity_frontend.key		
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 \
+-aes-256-cbc -pass file:/etc/httpd/secure/zabbix-key-passphrase.txt \
+-out /etc/pki/private/zabbix-nginx_identity_frontend.key		
 
 chmod 600 /etc/pki/private/zabbix-nginx_identity_frontend.key
 chown root:root /etc/pki/private/zabbix-nginx_identity_frontend.key
@@ -302,7 +337,7 @@ openssl x509 -req -in zabbix-nginx_identity_frontend-csr.csr \
 #------------------------------------------------------------------------------
 #cert + pivate key for == https://localhost:8080 or  https://127.0.0.1:8080  
 
-openssl genpkey -algorithm EC -pkeyopt en_paramgen_curve:prime256v1 \
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 \
 -aes-256-cbc -out /etc/pki/private/zabbix-nginx_identity_p256.key
 
 chmod 600 /etc/pki/private/zabbix-nginx_identity_p256.key
