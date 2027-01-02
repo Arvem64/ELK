@@ -1,0 +1,169 @@
+!QoS
+!voice traffic over the network
+
+!IP Phone(voice) connected to Router R1 = Catalyst 8200
+ISP bandwidth/CIR = 100 Mbps
+!min guaranteed bandwidth speed = 5Mbps headroom below the ISP's 100Mbps CIR
+!config WAN shaping target = 95Mbps
+!phones already mark  EF/CS3
+
+!destination Voice/Voip/server connected to R2 = Catalyst 8200
+
+!-------------------------------------------------------------
+!QoS concept
+
+!class-map = identify traffic
+!Example: is this a voice packet marked EF?
+
+!policy-map = decide what to do
+!Answers: how should I treat this traffic
+!Example: give voice a priority queue?
+
+!service-policy = attach te rules
+!Answers: where should these rules operate?
+!Example: apply the policy to the WAN interface 
+
+!queuing = manage packet transmission
+!Answers: which packets should be sent first
+!Example: send voice before ordinary data during congestion
+
+!session initiation protocol (SIP) = establish, manage and terminate the call
+!real-time transport protocol (RTP) = carry the actual voice during the call
+
+!differentiated service code point (DSCP) = a value inside an IP packet that tells network devices how important that packet is and it should be treated
+!EF == DSCP 46 (voice RTP) = treat this traffic as high priority (actal voice conversation)
+!CS3 == DSCP 24 (voice signalling SIP) = this traffic belongs to a particular service class (call setup and management)
+!AF31 == DSCP 26 (business applications) = this traffic belongs to a preferred app traffic class (important business traffic )
+
+!voice RTP E 46 == LLQ = 15% == 14.25Mbps
+!voice signalling CS3 24 == 5% remaining
+!business app A31 26 == 30% remaining
+!default traffic BE 0 == fair queue
+!low latency queuing (LLQ) = giving voice packets priority over other traffic
+  
+!-------------------------------------------------------------
+!identify voice media
+
+!this class map matches voice traffic marked with DSCP EF(46)
+!define class map (match voice traffic)
+R1(config) #class-map match-any CM-VOICE
+
+!match = look for a specific characteristic in packet
+!DSCP = inspect the DSCP marking in the IP header
+!EF = look for Expedited Forwarding whihc is DSCP 46
+!put the packets marked EF 46 into CM-VOICE
+R1(config-cmap) #match dscp ef
+R1(config-cmap) #exit
+
+!----------------------------------------------------------
+!identify voice signalling
+
+R1(config) #class-map match-any CM-VOICE-SIGNAL
+
+!cs3 (DSCP 24) = SIP signalling is often marked CS3, so the router can distinguish call-control traffic from acutal voice media
+!look for packets marked CS3 
+R1(config-cmap) #match dscp cs3
+R1(config-cmap) #exit
+
+!------------------------------------------------
+!identify business-critical applications
+
+!af31 = DS marking used for business app traffic 
+R1(config) #class-map match-any CM-BUSINESS
+
+!look for packets marked CS3 
+R1(config-cmap) #match dscp af31
+R1(config-cmap) #exit
+
+!-----------------------------------------------------
+!mark voice traffic with DSCP EF and give it priority usig low latency queuing
+
+!define policy map(mark/ prioritize voice)
+R1(config) #policy-map PM-WAN-CHILD
+
+!select the voice group created before
+R1(config-pmap) #class CM-VOICE
+
+!SIP == 80.75*5% = 4.0375Mbps
+!business == 80.75*30% = 24.225Mbps
+!default == 80.75*65% = 52.4875Mbps
+
+!LLQ for voice
+!priority = activate strict-priority queuing LLQ
+!percent = specify the rate as a percentage 
+!15 = allow the prio class up to 15% of the parent shaping rate
+!the parent shaping rate is 95Mbps (transmission rate) ==> 95 * 0.15 = 14.25Mbps 
+!voice prio rate limit is 14.25Mbps when congestion
+R1(config-pmap-c) #priority percent 15
+R1(config-pmap-c) #exit
+
+!**************************************
+R1(config-pmap) #class CM-VOICE-SIGNAL
+
+!bandwidth = config bandwidth schedule
+!remaining = use the bandwidth left after prio traffic
+!when there is congestion give SIP signalling a 5% share of the bandwidth remaining after priority traffic
+R1(config-pmap-c) #bandwidth remaining percent 5
+R1(config-pmap-c) #exit
+
+!***************************************
+R1(config-pmap) #class CM-BUSINESS
+
+!business apps should receive a 30% of the remaining bandwidth 
+R1(config-pmap-c) #bandwidth remaining percent 30
+R1(config-pmap-c) #exit
+
+!****************************************
+!default traffic
+R1(config-pmap) #class class-default
+
+!traffic that did not match the previous classes, give a 65% share of the bandwidth remaining after priority traffic
+R1(config-pmap-c) #bandwidth remaining percent 65
+
+!enable fair queuing for eligible traffic in the default class
+R1(config-pmap-c) #fair-queue
+R1(config-pmap-c) #exit
+
+!------------------------------------------
+!config the parent policy - traffic shaping
+
+!this policy control overall WAN rate
+R1(config) #policy-map PM-WAN-PARENT
+
+!select all traffic entering this parent policy
+R1(config-pmap) #class class-default
+
+!we can keep 100Mbps 
+!95Mbps = leave 5% margin below th ISP's 100Mbps == shape average 10000000
+!shape = control the transmission rate == how fast the router sends traffic out of an interface
+!average = usage-rate traffic shaping
+!95000000 = set the shaping rate to 95000000 bits perr second
+!do not transmit this traffic towards the ISP faster than average of 95Mbps 
+R1(config-pmap-c) #shape average 95000000
+
+!attach the child scheduling policy to the parent policy that controls WAN shaping
+R1(config-pmap-c) #service-policy PM-WAN-CHILD
+R1(config-pmap-c) #exit
+R1(config-pmap) #exit
+
+!attach the QoS policy to the WAN interface
+!apply the QoS policy on the outbound interface towards the WAN
+!output = apply it to packets leaving the interface
+!without parent policy, apply child policy on the interface
+R1(config) #interface g0/0/0
+R1(config-if) #service-policy output PM-WAN-PARENT
+R1(config-if) #exit
+
+!verification
+R1 #show policy-map interface g0/0/0
+R1 #show class-map
+R1 #show class-map CM-VOICE
+R1 #show class-map CM-VOICE-SIGNAL
+R1 #show class-map CM-BUSINESS
+R1 #show policy-map
+R1 #show policy-map PM-WAN-PARENT
+R1 #show policy-map PM-WAN-CHILD
+R1 #show policy-map interface g0/0/0
+R1 #show queuing interface g0/0/0
+R1 #show interfaces counters errors
+ 
