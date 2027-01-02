@@ -1,0 +1,41 @@
+!QoS Legacy config
+!voice traffic over the network
+
+!IP Phone(voice) connected to R1
+!destination Voice/Voip/server connected to R2
+
+!this class map matches voice traffic marked with DSCP EF(46)
+!define class map (match voice traffic)
+R1(config) #class-map match-any VOICE
+R1(config-cmap) #match dscp ef
+R1(config-cmap) #exit
+
+!mark voice traffic with DSCP EF and give it priority usig low latency queueing
+!define policy map(mark/ prioritize voice)
+R1(config) #policy-map QOS-VOICE
+R1(config-pmap) #class VOICE
+
+!re-mark/confirm DSCP EF on matched voice packets
+R1(config-pmap-c) #set dscp ef
+
+!!LLQ for voice
+R1(config-pmap-c) #priority percent 20
+R1(config-pmap-c) #exit
+R1(config-pmap) #class class-default
+R1(config-pmap-c) #fair-queue
+R1(config-pmap-c) #exit
+
+!apply the QoS policy on the outbound interface towards the WAN or next hop
+!apply policy to interface (outbound)
+R1(config) #interface g0/0/0
+R1(config-if) #service-policy output QOS-VOICE
+R1(config-if) #exit
+
+!verification
+R1 #show policy-map interface g0/0/0
+R1 #show class-map
+R1 #show policy-map
+R1 #show interfaces g0/0/0
+
+!switch-only 
+SW1 #show mls qos interface g0/0/0
