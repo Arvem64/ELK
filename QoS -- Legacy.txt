@@ -37,5 +37,6 @@ R1 #show class-map
 R1 #show policy-map
 R1 #show interfaces g0/0/0
 
-!switch-only 
+!switch-only
+!mls qos = legacy 
 SW1 #show mls qos interface g0/0/0
